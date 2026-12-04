@@ -1,22 +1,30 @@
 # Ellison Game
 
-A tiny arcade of single-file browser games. [`index.html`](index.html) is the menu:
+A tiny arcade of browser games. [`index.html`](index.html) is the menu:
 
-| Game | File |
-| --- | --- |
-| 🐦‍⬛ **Chef Pigeon 2** | [`chef-pigeon-2.html`](chef-pigeon-2.html) |
-| 🐦 **Pigeon Tube** | [`pigeon-tube.html`](pigeon-tube.html) |
-| 🐦 **Dad Attack** | [`dad-attack.html`](dad-attack.html) |
+| Game | Page | Modules |
+| --- | --- | --- |
+| 🐦‍⬛ **Chef Pigeon 2** | [`chef-pigeon-2.html`](chef-pigeon-2.html) | `js/chef-pigeon-2/` |
+| 🐦 **Pigeon Tube** | [`pigeon-tube.html`](pigeon-tube.html) | `js/pigeon-tube/` |
+| 🐦 **Dad Attack** | [`dad-attack.html`](dad-attack.html) | `js/dad-attack/` |
 
-Every game is one self-contained HTML file — no build step, no dependencies and no
-backend.
+Each game uses native ES modules (`<script type="module">`) — no build step, no runtime
+dependencies, and no backend.
 
 ## Play
 
-Open `index.html` in any modern browser and pick a game, or serve the folder:
+Serve the folder over HTTP (required for ES modules in browsers):
 
 ```bash
 npx serve .
+```
+
+## Tests
+
+Run the unit test suite with Node's built-in test runner (Node 22+):
+
+```bash
+npm test
 ```
 
 ### 🐦‍⬛ Chef Pigeon 2
