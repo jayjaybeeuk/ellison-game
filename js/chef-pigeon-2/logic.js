@@ -48,6 +48,9 @@ export function claimDailyReward(save, today) {
   if (save.lastClaim === today) {
     return { claimed: false, alreadyClaimed: true };
   }
+  if (save.dailyDay >= 30) {
+    return { claimed: false, alreadyClaimed: false, completed: true, nextDay: 30 };
+  }
   const nextDay = Math.min(30, save.dailyDay + 1);
   const reward = DAILY_REWARDS[nextDay - 1];
   save.dailyDay = nextDay;
@@ -114,8 +117,19 @@ export function rollSpawnItem(isStage2, rng = Math.random) {
 
   const elemChance = isStage2 ? 0.5 : 0.08;
   const darkChance = isStage2 ? 0.45 : 0.35;
+  // Stage 2 flavoured bread gets its own roll so it no longer consumes the roll
+  // that drives the shared power-up, egg and food table below.
+  const flavouredRoll = isStage2 ? rng() : 1;
+  // Egg and food bands sit after the dark band, so when Stage 2 runs the dark
+  // band to 45% the remaining bands are squeezed into the space that is left.
+  // In Stage 1 this is a no-op (dark ends at 35%, so the scale is 1).
+  const EGG_WIDTH = 0.08;
+  const FIRST_FOOD = 0.43;
+  const eggEnd = darkChance + EGG_WIDTH;
+  const foodScale = (1 - eggEnd) / (1 - FIRST_FOOD);
+  const foodAt = (threshold) => eggEnd + (threshold - FIRST_FOOD) * foodScale;
 
-  if (isStage2 && r < 0.15) {
+  if (isStage2 && flavouredRoll < 0.15) {
     type = 'flavoured';
     cssClasses.push('flavoured');
     const fr = rng();
@@ -243,42 +257,42 @@ export function rollSpawnItem(isStage2, rng = Math.random) {
         elemName = darkName;
       }
     }
-  } else if (r < 0.43) {
+  } else if (r < eggEnd) {
     emoji = '🥚';
     type = 'egg';
     pts = 0;
     collectId = 'egg';
-  } else if (r < 0.49) {
+  } else if (r < foodAt(0.49)) {
     emoji = '🌾';
     type = 'flour';
     pts = 10;
     collectId = 'flour';
-  } else if (r < 0.56) {
+  } else if (r < foodAt(0.56)) {
     emoji = '🍬';
     type = 'sugar';
     pts = 15;
     collectId = 'sugar';
-  } else if (r < 0.63) {
+  } else if (r < foodAt(0.63)) {
     emoji = '🍞';
     type = 'gary';
     pts = 20;
     collectId = 'gary';
-  } else if (r < 0.7) {
+  } else if (r < foodAt(0.7)) {
     emoji = '🧈';
     type = 'butter';
     pts = 25;
     collectId = 'butter';
-  } else if (r < 0.77) {
+  } else if (r < foodAt(0.77)) {
     emoji = '🥖';
     type = 'kevin';
     pts = 30;
     collectId = 'kevin';
-  } else if (r < 0.84) {
+  } else if (r < foodAt(0.84)) {
     emoji = '🥛';
     type = 'milk';
     pts = 35;
     collectId = 'milk';
-  } else if (r < 0.92) {
+  } else if (r < foodAt(0.92)) {
     emoji = '🍫';
     type = 'chocolate';
     pts = 40;

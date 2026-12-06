@@ -161,7 +161,7 @@ describe('Chef Pigeon 2 — daily & playtime rewards', () => {
 
 describe('Chef Pigeon 2 — spawning, magnet, catches & boss', () => {
   it('spawns flavoured bread in Stage 2 and elemental food when rolled', () => {
-    const flav = rollSpawnItem(true, sequenceRng([0.05, 0.99]));
+    const flav = rollSpawnItem(true, sequenceRng([0.5, 0.05, 0.99]));
     assert.equal(flav.type, 'flavoured');
     assert.equal(flav.collectId, 'flavRainbow');
     assert.equal(flav.pts, 500);

@@ -42,10 +42,13 @@ export function updateBestDisplay(save, sessionPlaySeconds) {
   document.getElementById('flavCount').textContent = getFlavCount(save.collection);
   document.getElementById('menuFlav').textContent = getFlavCount(save.collection);
   const today = new Date().toDateString();
-  const canClaim = save.lastClaim !== today;
-  document.getElementById('menuDailyStatus').textContent = canClaim
-    ? '🎁 Daily Reward Ready!'
-    : '✅ Daily Claimed! Come back tomorrow!';
+  const dailyComplete = save.dailyDay >= 30;
+  const canClaim = !dailyComplete && save.lastClaim !== today;
+  document.getElementById('menuDailyStatus').textContent = dailyComplete
+    ? '🌈 Daily streak complete! Rainbow Gary unlocked!'
+    : canClaim
+      ? '🎁 Daily Reward Ready!'
+      : '✅ Daily Claimed! Come back tomorrow!';
   let badge = '';
   if (save.rainbowGary) badge += '🌈🍞 ';
   if (save.rainbowKevin) badge += '🌈🥖 ';
@@ -62,6 +65,7 @@ export function renderRewards(save) {
   grid.innerHTML = '';
   const today = new Date().toDateString();
   const nextDay = Math.min(30, save.dailyDay + 1);
+  const dailyComplete = save.dailyDay >= 30;
   DAILY_REWARDS.forEach((r) => {
     const div = document.createElement('div');
     const claimed = save.claimedDays.includes(r.day);
@@ -81,13 +85,17 @@ export function renderRewards(save) {
     grid.appendChild(div);
   });
   document.getElementById('rewardDayText').textContent = nextDay;
-  document.getElementById('rewardStatus').textContent =
-    save.lastClaim === today ? '✅ Claimed today! Come back tomorrow!' : '🎁 Ready to claim Day ' + nextDay + '!';
-  document.getElementById('rewardClaimText').textContent =
-    save.lastClaim === today
+  document.getElementById('rewardStatus').textContent = dailyComplete
+    ? '🌈 Daily streak complete! Rainbow Gary unlocked!'
+    : save.lastClaim === today
+      ? '✅ Claimed today! Come back tomorrow!'
+      : '🎁 Ready to claim Day ' + nextDay + '!';
+  document.getElementById('rewardClaimText').textContent = dailyComplete
+    ? 'You finished all 30 daily rewards! Rainbow Gary is yours forever!'
+    : save.lastClaim === today
       ? 'You already claimed today. Come back tomorrow for Day ' + Math.min(30, save.dailyDay + 1) + '!'
       : 'Claim Day ' + nextDay + ': ' + DAILY_REWARDS[nextDay - 1].emoji + ' ' + DAILY_REWARDS[nextDay - 1].title + '!';
-  document.getElementById('claimBtn').style.display = save.lastClaim === today ? 'none' : 'inline-block';
+  document.getElementById('claimBtn').style.display = save.lastClaim === today || dailyComplete ? 'none' : 'inline-block';
   document.getElementById('claimBtn').textContent =
     nextDay === 30 ? '🌈🍞 CLAIM RAINBOW GARY!' : '🎁 CLAIM DAY ' + nextDay + ' REWARD!';
   document.getElementById('playtimeRewardText').textContent =
