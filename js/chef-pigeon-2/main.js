@@ -173,6 +173,10 @@ function claimDaily() {
     alert('Already claimed today! Come back tomorrow!');
     return;
   }
+  if (res.completed) {
+    alert('🌈 You have already finished all 30 daily rewards! Rainbow Gary is yours forever!');
+    return;
+  }
   if (res.unlockedRainbowGary) {
     playRainbow();
     playUnlock();
