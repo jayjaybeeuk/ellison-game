@@ -27,7 +27,7 @@ Run the unit test suite with Node's built-in test runner (Node 22+):
 npm test
 ```
 
-For a coverage report with enforced minimums (90% lines, 75% branches, 95% functions):
+For a coverage report of the game source (test files excluded) with enforced minimums (90% lines, 75% branches, 95% functions; Node 22.5+):
 
 ```bash
 npm run test:coverage
