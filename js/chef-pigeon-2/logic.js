@@ -49,7 +49,7 @@ export function claimDailyReward(save, today) {
     return { claimed: false, alreadyClaimed: true };
   }
   if (save.dailyDay >= 30) {
-    return { claimed: false, alreadyClaimed: false, completed: true, nextDay: 30 };
+    return { claimed: false, alreadyClaimed: false, completed: true };
   }
   const nextDay = Math.min(30, save.dailyDay + 1);
   const reward = DAILY_REWARDS[nextDay - 1];
@@ -120,14 +120,11 @@ export function rollSpawnItem(isStage2, rng = Math.random) {
   // Stage 2 flavoured bread gets its own roll so it no longer consumes the roll
   // that drives the shared power-up, egg and food table below.
   const flavouredRoll = isStage2 ? rng() : 1;
-  // Egg and food bands sit after the dark band, so when Stage 2 runs the dark
-  // band to 45% the remaining bands are squeezed into the space that is left.
-  // In Stage 1 this is a no-op (dark ends at 35%, so the scale is 1).
-  const EGG_WIDTH = 0.08;
-  const FIRST_FOOD = 0.43;
-  const eggEnd = darkChance + EGG_WIDTH;
-  const foodScale = (1 - eggEnd) / (1 - FIRST_FOOD);
-  const foodAt = (threshold) => eggEnd + (threshold - FIRST_FOOD) * foodScale;
+  // Stage 2's 45% dark band would otherwise swallow the egg and food bands that
+  // follow it. Push them later and squeeze the food ladder into the space that
+  // is left; Stage 1 keeps its original thresholds untouched.
+  const eggEnd = isStage2 ? darkChance + 0.08 : 0.43;
+  const foodAt = (t) => (isStage2 ? eggEnd + ((t - 0.43) * (1 - eggEnd)) / 0.57 : t);
 
   if (isStage2 && flavouredRoll < 0.15) {
     type = 'flavoured';
