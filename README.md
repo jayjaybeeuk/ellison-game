@@ -7,6 +7,7 @@ A tiny arcade of browser games. [`index.html`](index.html) is the menu:
 | 🐦‍⬛ **Chef Pigeon 2** | [`chef-pigeon-2.html`](chef-pigeon-2.html) | `js/chef-pigeon-2/` |
 | 🐦 **Pigeon Tube** | [`pigeon-tube.html`](pigeon-tube.html) | `js/pigeon-tube/` |
 | 🐦 **Dad Attack** | [`dad-attack.html`](dad-attack.html) | `js/dad-attack/` |
+| 🥊 **Stick Fighter** | [`stick-fighter.html`](stick-fighter.html) | `js/stick-fighter/` |
 
 Each game uses native ES modules (`<script type="module">`) — no build step, no runtime
 dependencies, and no backend.
@@ -75,12 +76,20 @@ with the mouse or a finger, stay out of reach and grab bonuses: ⭐ +25 points,
 ⚡ a speed burst, 🛡 a shield that survives one catch and ❄ a short freeze for
 dad. Score is survival time plus stars, and your best is saved in `localStorage`.
 
+### 🥊 Stick Fighter
+
+Duel Easy, Medium, and Boss robots in a 3-minute platform brawl. Use the on-screen
+joystick and `JUMP`, `DASH`, `ATTACK`, and `BLOCK` buttons (or `←`/`→`, `↑`, `Shift`,
+`Space`, and `B` on keyboard), earn coins for victories, and visit the shop and loadout
+menus to buy and equip the 🗡️ Sword, 🪓 Axe, and 🛡️ Shield (blocks 3/4 damage). Coins
+and unlocked gear are saved in `localStorage`.
+
 ## Deploy to Vercel
 
 The repo is a static site: [`vercel.json`](vercel.json) only turns on clean URLs, and the
 HTML files are served from the project root — no framework, build command or output
 directory needed. With clean URLs on, the menu is `/`, the games are `/chef-pigeon-2`,
-`/pigeon-tube` and `/dad-attack`.
+`/pigeon-tube`, `/dad-attack` and `/stick-fighter`.
 
 ### Automatic deploys
 
