@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Stick Fighter — Ellison Games</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%}
+body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111;overflow:hidden;touch-action:none}
+
+/* MENU */
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;z-index:10;gap:11px;padding:20px;text-align:center;overflow-y:auto;touch-action:pan-y}
+#menu h1{font-size:clamp(34px,8vw,44px);margin:0;letter-spacing:.5px}
+#coinsTop{font-size:20px;font-weight:bold;background:#fff;padding:9px 22px;border-radius:30px;border:2px solid #111}
+.botPick{display:flex;gap:10px}
+.botBtn{padding:12px 14px;border:2px solid #111;border-radius:15px;background:#fff;color:#111;font-weight:bold;font-size:14px;cursor:pointer;min-width:86px}
+.botBtn.selected{background:#111;color:#fff}
+.menuBtn{display:flex;align-items:center;justify-content:center;font-size:19px;padding:13px 28px;border:2px solid #111;border-radius:30px;font-weight:bold;width:280px;max-width:90vw;background:#fff;color:#111;text-decoration:none;cursor:pointer}
+.menuBtn:active,.botBtn:active{transform:scale(.98)}
+#playBtn{background:#111;color:#fff}
+#loadoutBtn{background:#3b82f6;color:#fff}
+#arcadeBtn{background:#f3f4f6;color:#111;font-size:16px;padding:11px 24px}
+
+/* SHOP & LOADOUT */
+#shop,#loadout{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;background:#fff;z-index:20;gap:12px;padding:28px 20px 36px;text-align:center;overflow-y:auto;touch-action:pan-y}
+#shop h1,#loadout h1{margin:0}
+.shopCard{background:#fff;padding:14px;border-radius:20px;width:310px;max-width:92vw;border:2px solid #111}
+.shopCard h3{margin:0 0 6px}
+.shopCard p{margin:6px 0}
+.buyBtn{background:#111;color:#fff;border:none;padding:12px;border-radius:12px;font-weight:bold;width:100%;cursor:pointer;font-size:15px}
+.buyBtn:disabled{background:#ccc;cursor:default}
+.equipBtn{background:#fff;color:#111;border:2px solid #111;padding:10px;border-radius:12px;font-weight:bold;width:100%;cursor:pointer;font-size:15px;margin-bottom:8px}
+.equipBtn.on{background:#111;color:#fff}
+.backModalBtn{background:#fff;color:#111;border:2px solid #111;padding:11px 22px;border-radius:12px;font-weight:bold;font-size:15px;cursor:pointer}
+.saveModalBtn{background:#111;color:#fff;border:2px solid #111;padding:12px 22px;border-radius:12px;font-weight:bold;font-size:15px;cursor:pointer}
+
+/* GAME ARENA */
+#game{display:none;position:fixed;inset:0;background:#fff}
+#top{position:relative;display:flex;align-items:center;padding:22px 12px 0;gap:10px;max-width:900px;margin:0 auto;z-index:5}
+.icon{width:52px;height:52px;min-width:52px;background:#fff;border:2px solid #e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.09);z-index:3}
+.bar{height:30px;flex:1;transform:skewX(-24deg);background:#f1f5f9;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.1),0 0 0 1px #e2e8f0;overflow:hidden;border-radius:3px}
+#playerBar{height:100%;width:100%;background:linear-gradient(115deg,#66ccff 0%,#389df8 52%,#1472eb 53%,#0a5cd6 100%);transition:width .12s ease-out}
+#botBar{height:100%;width:100%;margin-left:auto;background:linear-gradient(115deg,#ff6666 0%,#ef3b3b 52%,#d61f1f 53%,#b31212 100%);transition:width .12s ease-out}
+.timerGroup{display:flex;align-items:center;z-index:3}
+#timer{background:#fff;border:2px solid #e5e7eb;border-radius:0 12px 12px 0;margin-left:-12px;padding:6px 12px 6px 18px;font-weight:800;font-size:20px;color:#222;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+
+#hudSub{position:absolute;top:84px;left:0;right:0;max-width:900px;margin:0 auto;padding:0 14px;display:flex;justify-content:space-between;align-items:center;z-index:5;pointer-events:none}
+#exitMatchBtn{pointer-events:auto;background:#fff;border:1.5px solid #e2e8f0;border-radius:20px;padding:4px 11px;font-size:12px;font-weight:bold;color:#475569;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+#coinHUD{font-size:13px;font-weight:bold;color:#334155;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:20px;padding:3px 10px}
+#msg{position:absolute;top:114px;width:100%;text-align:center;font-weight:900;font-size:22px;color:#111;z-index:5;pointer-events:none}
+#weaponInfo{position:absolute;top:144px;width:100%;text-align:center;font-size:12px;color:#64748b;font-weight:bold;z-index:5;pointer-events:none}
+
+/* STAGE & CHARACTERS */
+#stage{position:absolute;inset:0;max-width:900px;margin:0 auto;pointer-events:none}
+#platform{position:absolute;left:6%;width:88%;top:55%;height:16px;background:linear-gradient(180deg,#eef2f6 0%,#e3e8ee 100%);border-radius:8px;border-bottom:5px solid #cbd3dc;box-shadow:0 4px 10px rgba(0,0,0,.05)}
+.char{position:absolute;top:55%;transform:translateY(-100%);width:70px;height:90px}
+#player{left:22%}
+#bot{left:68%}
+.sprite{width:70px;height:90px;transition:transform .08s}
+.sprite.flip{transform:scaleX(-1)}
+#slashFX{position:absolute;top:14px;left:48px;font-size:26px;display:none}
+.sprite.flip + #slashFX{left:-6px}
+#playerArm{transition:transform .12s;transform-origin:36px 40px}
+.punch #playerArm{transform:translateX(12px)}
+.swordSlash #playerArm{animation:slash .28s}
+.axeChop #playerArm{animation:chop .35s}
+@keyframes slash{0%{transform:rotate(-50deg)}45%{transform:rotate(42deg) translateX(8px)}100%{transform:rotate(0)}}
+@keyframes chop{0%{transform:rotate(-70deg)}50%{transform:rotate(48deg) translateY(6px)}100%{transform:rotate(0)}}
+.hit{animation:hitShake .25s}
+@keyframes hitShake{0%{transform:translate(0,-100%)}25%{transform:translate(-8px,-100%)}50%{transform:translate(8px,-100%)}100%{transform:translate(0,-100%)}}
+
+/* JOYSTICK */
+#joy{position:absolute;left:20px;bottom:24px;width:134px;height:134px;background:radial-gradient(circle,#d6dade 0%,#e2e6ea 63%,#eef1f4 65%,#eef1f4 100%);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.07),inset 0 2px 8px rgba(0,0,0,.08);z-index:6;touch-action:none}
+#joyKnob{width:50px;height:50px;background:linear-gradient(180deg,#ffffff 0%,#eceff3 100%);border-radius:50%;box-shadow:0 4px 10px rgba(0,0,0,.18),inset 0 1px 2px #fff;pointer-events:none;transition:transform .04s linear}
+
+/* ACTION BUTTONS (ARC LAYOUT LIKE SCREENSHOT) */
+#btns{position:absolute;right:16px;bottom:18px;width:220px;height:230px;z-index:6;pointer-events:none}
+.btn{position:absolute;border-radius:50%;font-weight:800;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.05;cursor:pointer;pointer-events:auto;touch-action:none;letter-spacing:.4px}
+.btn:active{filter:brightness(.93);transform:scale(.95)}
+#attackBtn{right:2px;bottom:2px;width:112px;height:112px;background:radial-gradient(circle at 35% 28%,#ff5f5f,#e12d2d 72%,#c81e1e);border:4px solid #f68686;box-shadow:0 6px 16px rgba(225,45,45,.32);font-size:14px}
+#dashBtn{right:4px;bottom:128px;width:82px;height:82px;background:radial-gradient(circle at 35% 28%,#42a8ff,#1c7ef2 72%,#1363c9);border:4px solid #7cc0ff;box-shadow:0 5px 14px rgba(28,126,242,.28);font-size:12px}
+#jumpBtn{right:98px;bottom:92px;width:76px;height:76px;background:radial-gradient(circle at 35% 28%,#6e757e,#4c525a 72%,#3a3f46);border:4px solid #9aa0a8;box-shadow:0 5px 14px rgba(60,65,72,.26);font-size:12px}
+#blockBtn{right:126px;bottom:10px;width:70px;height:70px;background:radial-gradient(circle at 35% 28%,#34d399,#059669 75%,#047857);border:4px solid #6ee7b7;box-shadow:0 5px 14px rgba(5,150,105,.28);font-size:11px;display:none}
+#blockBtn.show{display:flex}
+#blockBtn.active{background:#065f46;transform:scale(1.08)}
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <div id="coinsTop">🪙 <span id="menuCoins">0</span></div>
+  <h1>STICK FIGHTER</h1>
+  <div class="botPick">
+    <button class="botBtn selected" data-bot="easy">EASY<br>10 🪙</button>
+    <button class="botBtn" data-bot="medium">MEDIUM<br>25 🪙</button>
+    <button class="botBtn" data-bot="boss">BOSS<br>50 🪙</button>
+  </div>
+  <button class="menuBtn" id="playBtn">▶ PLAY</button>
+  <button class="menuBtn" id="loadoutBtn">🎒 LOADOUT</button>
+  <button class="menuBtn" id="openShopBtn">⚔️ SHOP</button>
+  <a class="menuBtn" id="arcadeBtn" href="index.html">🎮 ARCADE MENU</a>
+  <p id="menuLoadout" style="font-size:14px;margin:4px 0 0"></p>
+</div>
+
+<div id="shop">
+  <h1>⚔️ SHOP</h1>
+  <div style="font-size:18px">🪙 <b id="shopCoins">0</b></div>
+  <div class="shopCard">
+    <h3>🗡️ SWORD - 100</h3>
+    <p>Range 150 • Dmg 22</p>
+    <button class="buyBtn" id="buySwordBtn">BUY - 100</button>
+    <p id="swordStatus"></p>
+  </div>
+  <div class="shopCard">
+    <h3>🪓 AXE - 100</h3>
+    <p>Range 110 • Dmg 35</p>
+    <button class="buyBtn" id="buyAxeBtn">BUY - 100</button>
+    <p id="axeStatus"></p>
+  </div>
+  <div class="shopCard">
+    <h3>🛡️ SHIELD - 120</h3>
+    <p>BLOCK blocks 3/4 damage</p>
+    <button class="buyBtn" id="buyShieldBtn">BUY - 120</button>
+    <p id="shieldStatus"></p>
+  </div>
+  <button class="backModalBtn" id="closeShopBtn">⬅ Back</button>
+</div>
+
+<div id="loadout">
+  <h1>🎒 LOADOUT</h1>
+  <div class="shopCard">
+    <h3>Main Weapon</h3>
+    <button class="equipBtn" id="loadNone">👊 Fists</button>
+    <button class="equipBtn" id="loadSword">🗡️ Sword</button>
+    <button class="equipBtn" id="loadAxe">🪓 Axe</button>
+    <p id="loadWeaponNote"></p>
+  </div>
+  <div class="shopCard">
+    <h3>Off-Hand</h3>
+    <button class="equipBtn" id="loadShieldBtn">🛡️ Shield</button>
+    <p id="loadShieldNote"></p>
+  </div>
+  <button class="saveModalBtn" id="closeLoadoutBtn">✅ SAVE &amp; BACK</button>
+</div>
+
+<div id="game">
+  <div id="top">
+    <div class="icon" aria-label="Stickman">
+      <svg width="30" height="30" viewBox="0 0 32 32">
+        <circle cx="19" cy="6" r="3.4" fill="#18181b"/>
+        <path d="M17 11 L14 19 M14 19 L9 26 M14 19 L19 23 L18 28 M16 13 L22 15 L25 12 M16 13 L11 14 L8 17" stroke="#18181b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+    </div>
+    <div class="bar"><div id="playerBar"></div></div>
+    <div class="bar"><div id="botBar"></div></div>
+    <div class="timerGroup">
+      <div class="icon" aria-label="Robot">
+        <svg width="34" height="34" viewBox="0 0 40 40">
+          <line x1="20" y1="4" x2="20" y2="8" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="20" cy="3.5" r="1.8" fill="#cbd5e1"/>
+          <rect x="9" y="8" width="22" height="15" rx="7" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+          <rect x="12" y="11" width="14" height="9" rx="4" fill="#0f172a"/>
+          <circle cx="16" cy="15.5" r="1.7" fill="#38bdf8"/>
+          <circle cx="22" cy="15.5" r="1.7" fill="#38bdf8"/>
+          <rect x="13" y="24" width="14" height="9" rx="3.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2"/>
+          <line x1="16" y1="33" x2="15" y2="37" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+          <line x1="24" y1="33" x2="25" y2="37" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div id="timer">3:00</div>
+    </div>
+  </div>
+
+  <div id="hudSub">
+    <button id="exitMatchBtn" type="button">⬅ Menu</button>
+    <div id="coinHUD">🪙 <span id="gameCoins">0</span></div>
+  </div>
+  <div id="msg"></div>
+  <div id="weaponInfo"></div>
+
+  <div id="stage">
+    <div id="platform"></div>
+
+    <!-- STICKMAN SVG -->
+    <div class="char" id="player">
+      <div class="sprite" id="playerSprite">
+        <svg width="70" height="90" viewBox="0 0 70 90">
+          <ellipse cx="34" cy="88" rx="14" ry="2.2" fill="rgba(0,0,0,.12)"/>
+          <circle cx="38" cy="18" r="8" fill="#111"/>
+          <!-- Torso & Legs -->
+          <path d="M36 27 L33 54" stroke="#111" stroke-width="8" stroke-linecap="round"/>
+          <path d="M33 54 L24 85" stroke="#111" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M33 54 L42 71 L43 85" stroke="#111" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <!-- Back guard arm -->
+          <path d="M36 33 L44 43 L50 36" stroke="#111" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <!-- Front animated attack arm -->
+          <g id="playerArm">
+            <path d="M35 35 L43 47 L52 42" stroke="#111" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            <text id="weaponIcon" x="48" y="45" font-size="22"></text>
+          </g>
+          <text id="shieldIcon" x="8" y="54" font-size="22" style="display:none">🛡️</text>
+        </svg>
+      </div>
+      <div id="slashFX">💥</div>
+    </div>
+
+    <!-- ROBOT SVG -->
+    <div class="char" id="bot">
+      <div class="sprite" id="botSprite">
+        <svg width="70" height="90" viewBox="0 0 70 90">
+          <ellipse cx="35" cy="88" rx="16" ry="2.4" fill="rgba(0,0,0,.12)"/>
+          <!-- Antenna -->
+          <line x1="35" y1="8" x2="35" y2="16" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="35" cy="7" r="2.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2"/>
+          <!-- Head -->
+          <rect x="16" y="16" width="38" height="27" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+          <!-- Ear pod -->
+          <rect x="49" y="24" width="6" height="11" rx="3" fill="#1e293b"/>
+          <circle cx="52" cy="29.5" r="1.8" fill="#38bdf8"/>
+          <!-- Visor & Glowing Eyes -->
+          <rect x="19" y="21" width="26" height="16" rx="7" fill="#0f172a"/>
+          <rect x="23" y="27" width="4.2" height="5.2" rx="2" fill="#38bdf8"/>
+          <rect x="34" y="27" width="4.2" height="5.2" rx="2" fill="#38bdf8"/>
+          <!-- Neck -->
+          <rect x="30" y="43" width="10" height="4" rx="2" fill="#334155"/>
+          <!-- Back arm -->
+          <path d="M23 50 L16 61 L15 68" stroke="#cbd5e1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <circle cx="15" cy="69" r="3.5" fill="#1e293b"/>
+          <!-- Torso -->
+          <rect x="22" y="46" width="26" height="22" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
+          <path d="M25 54 Q35 59 45 54" stroke="#334155" stroke-width="2.5" fill="none"/>
+          <circle cx="31" cy="52" r="2" fill="#38bdf8"/>
+          <rect x="25" y="64" width="20" height="5" rx="2.5" fill="#1e293b"/>
+          <!-- Legs & Boots -->
+          <line x1="29" y1="69" x2="27" y2="83" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round"/>
+          <line x1="41" y1="69" x2="43" y2="83" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round"/>
+          <rect x="20" y="82" width="12" height="5.5" rx="2.7" fill="#1e293b"/>
+          <rect x="38" y="82" width="12" height="5.5" rx="2.7" fill="#1e293b"/>
+          <!-- Front arm -->
+          <path d="M46 50 L53 61 L52 68" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <circle cx="52" cy="69" r="3.8" fill="#1e293b"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div id="joy"><div id="joyKnob"></div></div>
+
+  <div id="btns">
+    <button class="btn" id="blockBtn" type="button">
+      <span style="font-size:20px">🛡️</span>
+      <span>BLOCK</span>
+    </button>
+    <button class="btn" id="jumpBtn" type="button">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 4 L5 12 H9.5 V19 H14.5 V12 H19 Z" fill="#fff"/>
+      </svg>
+      <span>JUMP</span>
+    </button>
+    <button class="btn" id="dashBtn" type="button">
+      <svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true">
+        <path d="M5 6 L11 12 L5 18 M13 6 L19 12 L13 18" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+      <span>DASH</span>
+    </button>
+    <button class="btn" id="attackBtn" type="button">
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+        <rect x="8" y="8" width="4.2" height="9" rx="2.1" fill="#fff"/>
+        <rect x="13" y="6.5" width="4.2" height="10.5" rx="2.1" fill="#fff"/>
+        <rect x="18" y="7" width="4.2" height="10" rx="2.1" fill="#fff"/>
+        <rect x="23" y="9" width="4.2" height="8" rx="2.1" fill="#fff"/>
+        <path d="M8 15 H27.2 V22 C27.2 26 24 28.5 19.5 28.5 H14.5 C10.5 28.5 8 26 8 22 Z" fill="#fff"/>
+        <path d="M7 16.5 C5.2 16.5 5.2 21 7.5 21 H14 C15.5 21 15.5 17.5 14 17.5 Z" fill="#ef4444"/>
+        <path d="M7.5 17 H13.8 C15 17 15 20.2 13.8 20.2 H7.5 Z" fill="#fff"/>
+        <rect x="10.5" y="30" width="14" height="2.6" rx="1.3" fill="#fff"/>
+      </svg>
+      <span>ATTACK</span>
+    </button>
+  </div>
+</div>
+
+<script type="module" src="js/stick-fighter/main.js"></script>
+</body>
+</html>

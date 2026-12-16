@@ -23,7 +23,21 @@ function extractInlineHandlers(html) {
 }
 
 describe('HTML to ES module wiring', () => {
-  for (const file of ['dad-attack.html', 'chef-pigeon-2.html', 'pigeon-tube.html']) {
+  const gamePages = [
+    'dad-attack.html',
+    'chef-pigeon-2.html',
+    'pigeon-tube.html',
+    'stick-fighter.html',
+  ];
+
+  it('index.html links to every game page', () => {
+    const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    for (const file of gamePages) {
+      assert.ok(indexHtml.includes(`href="${file}"`), `index.html should link to ${file}`);
+    }
+  });
+
+  for (const file of gamePages) {
     it(`${file} loads an existing module script and has no inline <script> blocks`, () => {
       const html = fs.readFileSync(path.join(ROOT, file), 'utf8');
       assert.equal(/<script>/.test(html), false, `${file} should not contain inline <script>`);
