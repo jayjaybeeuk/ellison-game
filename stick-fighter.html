@@ -4,103 +4,206 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Stick Fighter — Ellison Games</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@700;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{height:100%}
-body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111;overflow:hidden;touch-action:none}
+body{margin:0;font-family:'Inter',Arial,Helvetica,sans-serif;color:#111;overflow:hidden;touch-action:none;background:#fff}
+h1{font-family:'Archivo Black',Arial Black,sans-serif}
+button,input{font-family:inherit}
+
+/* LOADING */
+#loading{position:fixed;inset:0;background:#fff;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+#loading h1{font-size:clamp(40px,13vw,58px);font-style:italic;font-weight:900;line-height:.9;margin:0;text-align:center}
+#loadBarWrap{width:280px;max-width:80vw;height:22px;background:#e5e7eb;border-radius:20px;overflow:hidden}
+#loadBar{height:100%;width:0%;background:#111;border-radius:20px;transition:width .15s linear}
+#loadText{font-weight:900;font-size:13px;letter-spacing:.5px}
 
 /* MENU */
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;z-index:10;gap:11px;padding:20px;text-align:center;overflow-y:auto;touch-action:pan-y}
-#menu h1{font-size:clamp(34px,8vw,44px);margin:0;letter-spacing:.5px}
+#menu{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:11px;padding:20px;overflow-y:auto;touch-action:pan-y;text-align:center;background:#fff;z-index:10}
+#menu h1{font-size:clamp(34px,8vw,44px);font-style:italic;margin:0}
 #coinsTop{font-size:20px;font-weight:bold;background:#fff;padding:9px 22px;border-radius:30px;border:2px solid #111}
-.botPick{display:flex;gap:10px}
-.botBtn{padding:12px 14px;border:2px solid #111;border-radius:15px;background:#fff;color:#111;font-weight:bold;font-size:14px;cursor:pointer;min-width:86px}
+.botPick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.botBtn{padding:12px 10px;border:2px solid #111;border-radius:15px;background:#fff;color:#111;font-weight:900;font-size:13px;cursor:pointer;min-width:78px}
 .botBtn.selected{background:#111;color:#fff}
-.menuBtn{display:flex;align-items:center;justify-content:center;font-size:19px;padding:13px 28px;border:2px solid #111;border-radius:30px;font-weight:bold;width:280px;max-width:90vw;background:#fff;color:#111;text-decoration:none;cursor:pointer}
-.menuBtn:active,.botBtn:active{transform:scale(.98)}
+.botBtn.op{border-color:#dc2626;background:#fee2e2;color:#b91c1c}
+.botBtn.op.selected{background:#dc2626;color:#fff}
+.menuBtn{display:flex;align-items:center;justify-content:center;font-size:19px;padding:13px 28px;border:2px solid #111;border-radius:30px;font-weight:900;width:280px;max-width:90vw;background:#fff;color:#111;text-decoration:none;cursor:pointer}
+.menuBtn:active,.botBtn:active,.btn:active,.mapCard:active{transform:scale(.97)}
 #playBtn{background:#111;color:#fff}
-#loadoutBtn{background:#3b82f6;color:#fff}
-#arcadeBtn{background:#f3f4f6;color:#111;font-size:16px;padding:11px 24px}
+.onlineBtn{background:#3b82f6;color:#fff;border-color:#1d4ed8}
+#openLoadoutBtn{background:#f59e0b;color:#fff;border-color:#b45309}
+#openShopBtn{background:#fff;color:#111}
+#arcadeBtn{background:#f3f4f6;font-size:16px;padding:11px 24px}
+#menuLoadout{font-size:14px;margin:4px 0 0}
 
-/* SHOP & LOADOUT */
-#shop,#loadout{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;background:#fff;z-index:20;gap:12px;padding:28px 20px 36px;text-align:center;overflow-y:auto;touch-action:pan-y}
-#shop h1,#loadout h1{margin:0}
+/* SUB SCREENS */
+#shop,#loadout,#maps,#lobby{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;padding:28px 20px 36px;overflow-y:auto;touch-action:pan-y;text-align:center;background:#fff;z-index:20}
+#lobby{justify-content:center}
+#shop h1,#loadout h1,#maps h1,#lobby h1{margin:0}
 .shopCard{background:#fff;padding:14px;border-radius:20px;width:310px;max-width:92vw;border:2px solid #111}
 .shopCard h3{margin:0 0 6px}
-.shopCard p{margin:6px 0}
+.shopCard p{margin:6px 0;font-size:13px}
 .buyBtn{background:#111;color:#fff;border:none;padding:12px;border-radius:12px;font-weight:bold;width:100%;cursor:pointer;font-size:15px}
 .buyBtn:disabled{background:#ccc;cursor:default}
 .equipBtn{background:#fff;color:#111;border:2px solid #111;padding:10px;border-radius:12px;font-weight:bold;width:100%;cursor:pointer;font-size:15px;margin-bottom:8px}
 .equipBtn.on{background:#111;color:#fff}
-.backModalBtn{background:#fff;color:#111;border:2px solid #111;padding:11px 22px;border-radius:12px;font-weight:bold;font-size:15px;cursor:pointer}
-.saveModalBtn{background:#111;color:#fff;border:2px solid #111;padding:12px 22px;border-radius:12px;font-weight:bold;font-size:15px;cursor:pointer}
+.backBtn{background:#fff;color:#111;border:2px solid #111;padding:11px 22px;border-radius:12px;font-weight:bold;font-size:15px;cursor:pointer}
+.startBtn{background:#111;color:#fff;padding:10px 18px;border-radius:12px;border:none;font-weight:bold;cursor:pointer;font-size:15px}
+.startBtn:disabled{background:#ccc;cursor:default}
+
+/* MAPS */
+.mapGrid{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.mapCard{width:160px;height:200px;border-radius:18px;position:relative;cursor:pointer;border:3px solid transparent;overflow:hidden;padding:0;background:#eee;display:block}
+.mapCard.selected{border-color:#3b82f6;transform:scale(1.05)}
+.mapCard .bg{position:absolute;inset:0;background-size:cover}
+.mapCard .label{position:absolute;bottom:0;left:0;right:0;padding:12px;background:linear-gradient(transparent,rgba(0,0,0,.9));color:#fff;margin:0}
+.mapCard .label .mapName{display:block;font-weight:900;font-size:17px;font-family:'Archivo Black',Arial Black,sans-serif}
+.mapCard[data-map="city"] .bg{background:linear-gradient(180deg,#bfdbfe,#60a5fa 60%,#1e3a8a)}
+.mapCard[data-map="desert"] .bg{background:linear-gradient(180deg,#fef3c7,#fbbf24 60%,#b45309)}
+.mapCard[data-map="neon"] .bg{background:linear-gradient(180deg,#1e1b4b,#7c3aed 60%,#db2777)}
+.mapCard[data-map="forest"] .bg{background:linear-gradient(180deg,#dcfce7,#4ade80 60%,#166534)}
+
+/* LOBBY */
+#roomCode{font-size:40px;letter-spacing:8px;font-weight:900;margin:8px 0}
+#joinCode{padding:12px;border:2px solid #111;border-radius:12px;text-align:center;text-transform:uppercase;font-weight:900;font-size:20px;width:160px;letter-spacing:6px}
 
 /* GAME ARENA */
 #game{display:none;position:fixed;inset:0;background:#fff}
-#top{position:relative;display:flex;align-items:center;padding:22px 12px 0;gap:10px;max-width:900px;margin:0 auto;z-index:5}
-.icon{width:52px;height:52px;min-width:52px;background:#fff;border:2px solid #e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.09);z-index:3}
-.bar{height:30px;flex:1;transform:skewX(-24deg);background:#f1f5f9;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.1),0 0 0 1px #e2e8f0;overflow:hidden;border-radius:3px}
-#playerBar{height:100%;width:100%;background:linear-gradient(115deg,#66ccff 0%,#389df8 52%,#1472eb 53%,#0a5cd6 100%);transition:width .12s ease-out}
-#botBar{height:100%;width:100%;margin-left:auto;background:linear-gradient(115deg,#ff6666 0%,#ef3b3b 52%,#d61f1f 53%,#b31212 100%);transition:width .12s ease-out}
-.timerGroup{display:flex;align-items:center;z-index:3}
-#timer{background:#fff;border:2px solid #e5e7eb;border-radius:0 12px 12px 0;margin-left:-12px;padding:6px 12px 6px 18px;font-weight:800;font-size:20px;color:#222;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+#top{position:relative;display:flex;align-items:center;padding:22px 12px 0;gap:8px;max-width:900px;margin:0 auto;z-index:5}
+.sideIcon{font-size:22px;line-height:1}
+.bar{height:30px;flex:1;transform:skewX(-20deg);overflow:hidden;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1;background:#f1f5f9;border-radius:3px}
+#playerBar{height:100%;background:linear-gradient(90deg,#66ccff,#0a5cd6);width:100%;transition:width .12s ease-out}
+#botBar{height:100%;background:linear-gradient(90deg,#ff6666,#b31212);width:100%;margin-left:auto;transition:width .12s ease-out}
+#timer{background:#fff;border:2px solid #e5e7eb;border-radius:12px;padding:6px 12px;font-weight:900;font-size:22px;font-family:'Archivo Black',Arial Black,sans-serif;white-space:nowrap}
 
 #hudSub{position:absolute;top:84px;left:0;right:0;max-width:900px;margin:0 auto;padding:0 14px;display:flex;justify-content:space-between;align-items:center;z-index:5;pointer-events:none}
 #exitMatchBtn{pointer-events:auto;background:#fff;border:1.5px solid #e2e8f0;border-radius:20px;padding:4px 11px;font-size:12px;font-weight:bold;color:#475569;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 #coinHUD{font-size:13px;font-weight:bold;color:#334155;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:20px;padding:3px 10px}
-#msg{position:absolute;top:114px;width:100%;text-align:center;font-weight:900;font-size:22px;color:#111;z-index:5;pointer-events:none}
-#weaponInfo{position:absolute;top:144px;width:100%;text-align:center;font-size:12px;color:#64748b;font-weight:bold;z-index:5;pointer-events:none}
+#msg{position:absolute;top:114px;left:0;width:100%;text-align:center;font-weight:900;font-size:20px;color:#111;z-index:5;pointer-events:none;padding:0 12px}
+#weaponInfo{position:absolute;top:146px;left:0;width:100%;text-align:center;font-size:12px;color:#475569;font-weight:bold;z-index:5;pointer-events:none}
 
 /* STAGE & CHARACTERS */
-#stage{position:absolute;inset:0;max-width:900px;margin:0 auto;pointer-events:none}
-#platform{position:absolute;left:6%;width:88%;top:55%;height:16px;background:linear-gradient(180deg,#eef2f6 0%,#e3e8ee 100%);border-radius:8px;border-bottom:5px solid #cbd3dc;box-shadow:0 4px 10px rgba(0,0,0,.05)}
-.char{position:absolute;top:55%;transform:translateY(-100%);width:70px;height:90px}
+#stage{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#stage[data-map="city"]{background:linear-gradient(180deg,#bfdbfe,#60a5fa 60%,#1e3a8a)}
+#stage[data-map="desert"]{background:linear-gradient(180deg,#fef3c7,#fbbf24 60%,#b45309)}
+#stage[data-map="neon"]{background:linear-gradient(180deg,#1e1b4b,#7c3aed 60%,#db2777)}
+#stage[data-map="forest"]{background:linear-gradient(180deg,#dcfce7,#4ade80 60%,#166534)}
+#platform{position:absolute;left:50%;transform:translateX(-50%);top:58%;width:88%;height:18px;background:linear-gradient(180deg,#f8fafc,#cbd5e1);border-radius:6px;box-shadow:0 4px 10px rgba(0,0,0,.14)}
+.char{position:absolute;top:58%;transform:translateY(-100%);width:110px;height:130px}
+.sprite{width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center;transition:transform .08s}
+.sprite.flip{transform:scaleX(-1)}
 #player{left:22%}
 #bot{left:68%}
-.sprite{width:70px;height:90px;transition:transform .08s}
-.sprite.flip{transform:scaleX(-1)}
-#slashFX{position:absolute;top:14px;left:48px;font-size:26px;display:none}
-.sprite.flip + #slashFX{left:-6px}
-#playerArm{transition:transform .12s;transform-origin:36px 40px}
-.punch #playerArm{transform:translateX(12px)}
-.swordSlash #playerArm{animation:slash .28s}
-.axeChop #playerArm{animation:chop .35s}
-@keyframes slash{0%{transform:rotate(-50deg)}45%{transform:rotate(42deg) translateX(8px)}100%{transform:rotate(0)}}
-@keyframes chop{0%{transform:rotate(-70deg)}50%{transform:rotate(48deg) translateY(6px)}100%{transform:rotate(0)}}
 .hit{animation:hitShake .25s}
 @keyframes hitShake{0%{transform:translate(0,-100%)}25%{transform:translate(-8px,-100%)}50%{transform:translate(8px,-100%)}100%{transform:translate(0,-100%)}}
 
 /* JOYSTICK */
 #joy{position:absolute;left:20px;bottom:24px;width:134px;height:134px;background:radial-gradient(circle,#d6dade 0%,#e2e6ea 63%,#eef1f4 65%,#eef1f4 100%);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.07),inset 0 2px 8px rgba(0,0,0,.08);z-index:6;touch-action:none}
-#joyKnob{width:50px;height:50px;background:linear-gradient(180deg,#ffffff 0%,#eceff3 100%);border-radius:50%;box-shadow:0 4px 10px rgba(0,0,0,.18),inset 0 1px 2px #fff;pointer-events:none;transition:transform .04s linear}
+#joyKnob{width:50px;height:50px;background:linear-gradient(180deg,#fff 0%,#eceff3 100%);border-radius:50%;box-shadow:0 4px 10px rgba(0,0,0,.18),inset 0 1px 2px #fff;pointer-events:none;transition:transform .04s linear}
 
-/* ACTION BUTTONS (ARC LAYOUT LIKE SCREENSHOT) */
-#btns{position:absolute;right:16px;bottom:18px;width:220px;height:230px;z-index:6;pointer-events:none}
-.btn{position:absolute;border-radius:50%;font-weight:800;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.05;cursor:pointer;pointer-events:auto;touch-action:none;letter-spacing:.4px}
-.btn:active{filter:brightness(.93);transform:scale(.95)}
-#attackBtn{right:2px;bottom:2px;width:112px;height:112px;background:radial-gradient(circle at 35% 28%,#ff5f5f,#e12d2d 72%,#c81e1e);border:4px solid #f68686;box-shadow:0 6px 16px rgba(225,45,45,.32);font-size:14px}
-#dashBtn{right:4px;bottom:128px;width:82px;height:82px;background:radial-gradient(circle at 35% 28%,#42a8ff,#1c7ef2 72%,#1363c9);border:4px solid #7cc0ff;box-shadow:0 5px 14px rgba(28,126,242,.28);font-size:12px}
-#jumpBtn{right:98px;bottom:92px;width:76px;height:76px;background:radial-gradient(circle at 35% 28%,#6e757e,#4c525a 72%,#3a3f46);border:4px solid #9aa0a8;box-shadow:0 5px 14px rgba(60,65,72,.26);font-size:12px}
-#blockBtn{right:126px;bottom:10px;width:70px;height:70px;background:radial-gradient(circle at 35% 28%,#34d399,#059669 75%,#047857);border:4px solid #6ee7b7;box-shadow:0 5px 14px rgba(5,150,105,.28);font-size:11px;display:none}
+/* ACTION BUTTONS */
+#btns{position:absolute;right:14px;bottom:20px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:6;pointer-events:none}
+.btnRow{display:flex;align-items:flex-end;gap:8px;pointer-events:none}
+.btn{border-radius:50%;font-weight:900;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.05;cursor:pointer;pointer-events:auto;touch-action:none;box-shadow:0 5px 14px rgba(0,0,0,.22)}
+.btn span{font-size:10px;letter-spacing:.4px}
+.btn.small{width:64px;height:64px;font-size:20px}
+.btn.medium{width:74px;height:74px;font-size:20px}
+.btn.big{width:108px;height:108px;font-size:32px}
+.btn.big span{font-size:13px}
+#jumpBtn{background:radial-gradient(circle at 35% 28%,#6e757e,#4c525a 72%,#3a3f46);border:3px solid #9aa0a8}
+#dashBtn{background:radial-gradient(circle at 35% 28%,#42a8ff,#1c7ef2 72%,#1363c9);border:3px solid #7cc0ff}
+#attackBtn{background:radial-gradient(circle at 35% 28%,#ff5f5f,#e12d2d 72%,#c81e1e);border:4px solid #f68686}
+#blockBtn{background:radial-gradient(circle at 35% 28%,#34d399,#059669 75%,#047857);border:3px solid #6ee7b7;display:none}
 #blockBtn.show{display:flex}
-#blockBtn.active{background:#065f46;transform:scale(1.08)}
+#blockBtn.active{transform:scale(1.06)}
+#throwBtn{background:radial-gradient(circle at 35% 28%,#c084fc,#7c3aed 75%,#5b21b6);border:3px solid #d8b4fe;display:none}
+#throwBtn.show{display:flex}
+
+/* DEATH OVERLAY */
+#deathOverlay{display:none;position:fixed;inset:0;background:radial-gradient(circle,transparent 20%,rgba(220,0,0,.85) 100%);z-index:100;pointer-events:none}
+#deathText{display:none;position:fixed;top:38%;left:0;width:100%;text-align:center;font-size:clamp(38px,12vw,60px);font-weight:900;color:#fff;text-shadow:0 0 20px red,0 4px 0 #000;z-index:101;font-family:'Archivo Black',Arial Black,sans-serif;pointer-events:none}
+
+@media (max-width:380px){
+  .btnRow{gap:6px}
+  .btn.small{width:56px;height:56px;font-size:18px}
+  .btn.medium{width:64px;height:64px;font-size:18px}
+  .btn.big{width:96px;height:96px;font-size:28px}
+  #joy{width:120px;height:120px}
+  #joyKnob{width:44px;height:44px}
+}
 </style>
 </head>
 <body>
 
+<div id="loading">
+  <h1>STICK<br>FIGHTER</h1>
+  <div style="font-size:80px">🏃‍♂️🤖</div>
+  <div id="loadBarWrap"><div id="loadBar"></div></div>
+  <div id="loadText">LOADING... 0%</div>
+</div>
+
 <div id="menu">
-  <div id="coinsTop">🪙 <span id="menuCoins">0</span></div>
+  <div id="coinsTop">🪙 <b id="menuCoins">0</b></div>
   <h1>STICK FIGHTER</h1>
   <div class="botPick">
-    <button class="botBtn selected" data-bot="easy">EASY<br>10 🪙</button>
-    <button class="botBtn" data-bot="medium">MEDIUM<br>25 🪙</button>
-    <button class="botBtn" data-bot="boss">BOSS<br>50 🪙</button>
+    <button class="botBtn selected" type="button" data-bot="easy">EASY<br>10 🪙</button>
+    <button class="botBtn" type="button" data-bot="medium">MEDIUM<br>25 🪙</button>
+    <button class="botBtn" type="button" data-bot="boss">BOSS<br>50 🪙</button>
+    <button class="botBtn op" type="button" data-bot="op">🔥 OP<br>100 🪙</button>
   </div>
-  <button class="menuBtn" id="playBtn">▶ PLAY</button>
-  <button class="menuBtn" id="loadoutBtn">🎒 LOADOUT</button>
-  <button class="menuBtn" id="openShopBtn">⚔️ SHOP</button>
+  <button class="menuBtn" id="playBtn" type="button">▶ PLAY VS BOT</button>
+  <button class="menuBtn onlineBtn" id="onlineBtn" type="button">⚔️ 1V1 ONLINE</button>
+  <button class="menuBtn" id="openLoadoutBtn" type="button">🎒 LOADOUT</button>
+  <button class="menuBtn" id="openShopBtn" type="button">⚔️ SHOP</button>
   <a class="menuBtn" id="arcadeBtn" href="index.html">🎮 ARCADE MENU</a>
-  <p id="menuLoadout" style="font-size:14px;margin:4px 0 0"></p>
+  <p id="menuLoadout"></p>
+</div>
+
+<div id="maps">
+  <h1>SELECT MAP</h1>
+  <div class="mapGrid">
+    <button class="mapCard selected" type="button" data-map="city">
+      <span class="bg"></span>
+      <span class="label"><span class="mapName">CITY 🏙️</span></span>
+    </button>
+    <button class="mapCard" type="button" data-map="desert">
+      <span class="bg"></span>
+      <span class="label"><span class="mapName">DESERT 🏜️</span></span>
+    </button>
+    <button class="mapCard" type="button" data-map="neon">
+      <span class="bg"></span>
+      <span class="label"><span class="mapName">NEON 🌃</span></span>
+    </button>
+    <button class="mapCard" type="button" data-map="forest">
+      <span class="bg"></span>
+      <span class="label"><span class="mapName">FOREST 🌲</span></span>
+    </button>
+  </div>
+  <button class="menuBtn onlineBtn" id="confirmMapBtn" type="button">CONTINUE »</button>
+  <button class="backBtn" id="closeMapsBtn" type="button">⬅ Back</button>
+</div>
+
+<div id="lobby">
+  <h1>1V1 ONLINE 🌍</h1>
+  <div class="shopCard">
+    <h3>HOST</h3>
+    <button class="menuBtn" id="hostBtn" type="button" style="width:100%;background:#111;color:#fff">🎮 HOST</button>
+    <div id="hostWait" style="display:none">
+      <div id="roomCode">----</div>
+      <p id="hostStatus"></p>
+      <button class="startBtn" id="start1v1Btn" type="button" disabled>▶ START</button>
+    </div>
+  </div>
+  <div class="shopCard">
+    <h3>JOIN</h3>
+    <input id="joinCode" placeholder="CODE" maxlength="4" autocomplete="off" aria-label="Room code">
+    <br><br>
+    <button class="menuBtn onlineBtn" id="joinBtn" type="button" style="width:100%">🔑 JOIN</button>
+    <p id="joinMsg"></p>
+  </div>
+  <button class="backBtn" id="closeLobbyBtn" type="button">⬅ Back</button>
 </div>
 
 <div id="shop">
@@ -109,67 +212,53 @@ body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111;
   <div class="shopCard">
     <h3>🗡️ SWORD - 100</h3>
     <p>Range 150 • Dmg 22</p>
-    <button class="buyBtn" id="buySwordBtn">BUY - 100</button>
+    <button class="buyBtn" id="buySwordBtn" type="button">BUY - 100</button>
     <p id="swordStatus"></p>
   </div>
   <div class="shopCard">
     <h3>🪓 AXE - 100</h3>
     <p>Range 110 • Dmg 35</p>
-    <button class="buyBtn" id="buyAxeBtn">BUY - 100</button>
+    <button class="buyBtn" id="buyAxeBtn" type="button">BUY - 100</button>
     <p id="axeStatus"></p>
+  </div>
+  <div class="shopCard">
+    <h3>🦯 SPEAR - 400</h3>
+    <p>Range 180 • Dmg 18 • CHUCK 30</p>
+    <button class="buyBtn" id="buySpearBtn" type="button">BUY - 400</button>
+    <p id="spearStatus"></p>
   </div>
   <div class="shopCard">
     <h3>🛡️ SHIELD - 120</h3>
     <p>BLOCK blocks 3/4 damage</p>
-    <button class="buyBtn" id="buyShieldBtn">BUY - 120</button>
+    <button class="buyBtn" id="buyShieldBtn" type="button">BUY - 120</button>
     <p id="shieldStatus"></p>
   </div>
-  <button class="backModalBtn" id="closeShopBtn">⬅ Back</button>
+  <button class="backBtn" id="closeShopBtn" type="button">⬅ Back</button>
 </div>
 
 <div id="loadout">
   <h1>🎒 LOADOUT</h1>
   <div class="shopCard">
     <h3>Main Weapon</h3>
-    <button class="equipBtn" id="loadNone">👊 Fists</button>
-    <button class="equipBtn" id="loadSword">🗡️ Sword</button>
-    <button class="equipBtn" id="loadAxe">🪓 Axe</button>
-    <p id="loadWeaponNote"></p>
+    <button class="equipBtn" id="loadNone" type="button">👊 Fists</button>
+    <button class="equipBtn" id="loadSword" type="button">🗡️ Sword</button>
+    <button class="equipBtn" id="loadAxe" type="button">🪓 Axe</button>
+    <button class="equipBtn" id="loadSpear" type="button">🦯 Spear + CHUCK</button>
   </div>
   <div class="shopCard">
     <h3>Off-Hand</h3>
-    <button class="equipBtn" id="loadShieldBtn">🛡️ Shield</button>
-    <p id="loadShieldNote"></p>
+    <button class="equipBtn" id="loadShieldBtn" type="button">🛡️ Shield</button>
   </div>
-  <button class="saveModalBtn" id="closeLoadoutBtn">✅ SAVE &amp; BACK</button>
+  <button class="backBtn" id="closeLoadoutBtn" type="button">✅ SAVE &amp; BACK</button>
 </div>
 
 <div id="game">
   <div id="top">
-    <div class="icon" aria-label="Stickman">
-      <svg width="30" height="30" viewBox="0 0 32 32">
-        <circle cx="19" cy="6" r="3.4" fill="#18181b"/>
-        <path d="M17 11 L14 19 M14 19 L9 26 M14 19 L19 23 L18 28 M16 13 L22 15 L25 12 M16 13 L11 14 L8 17" stroke="#18181b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-      </svg>
-    </div>
+    <div class="sideIcon" aria-hidden="true">🏃</div>
     <div class="bar"><div id="playerBar"></div></div>
     <div class="bar"><div id="botBar"></div></div>
-    <div class="timerGroup">
-      <div class="icon" aria-label="Robot">
-        <svg width="34" height="34" viewBox="0 0 40 40">
-          <line x1="20" y1="4" x2="20" y2="8" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="20" cy="3.5" r="1.8" fill="#cbd5e1"/>
-          <rect x="9" y="8" width="22" height="15" rx="7" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-          <rect x="12" y="11" width="14" height="9" rx="4" fill="#0f172a"/>
-          <circle cx="16" cy="15.5" r="1.7" fill="#38bdf8"/>
-          <circle cx="22" cy="15.5" r="1.7" fill="#38bdf8"/>
-          <rect x="13" y="24" width="14" height="9" rx="3.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2"/>
-          <line x1="16" y1="33" x2="15" y2="37" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
-          <line x1="24" y1="33" x2="25" y2="37" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <div id="timer">3:00</div>
-    </div>
+    <div class="sideIcon" aria-hidden="true">🤖</div>
+    <div id="timer">3:00</div>
   </div>
 
   <div id="hudSub">
@@ -179,67 +268,62 @@ body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111;
   <div id="msg"></div>
   <div id="weaponInfo"></div>
 
-  <div id="stage">
+  <div id="stage" data-map="city">
     <div id="platform"></div>
 
-    <!-- STICKMAN SVG -->
+    <!-- STICKMAN -->
     <div class="char" id="player">
       <div class="sprite" id="playerSprite">
-        <svg width="70" height="90" viewBox="0 0 70 90">
-          <ellipse cx="34" cy="88" rx="14" ry="2.2" fill="rgba(0,0,0,.12)"/>
-          <circle cx="38" cy="18" r="8" fill="#111"/>
-          <!-- Torso & Legs -->
-          <path d="M36 27 L33 54" stroke="#111" stroke-width="8" stroke-linecap="round"/>
-          <path d="M33 54 L24 85" stroke="#111" stroke-width="6.5" stroke-linecap="round"/>
-          <path d="M33 54 L42 71 L43 85" stroke="#111" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-          <!-- Back guard arm -->
-          <path d="M36 33 L44 43 L50 36" stroke="#111" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-          <!-- Front animated attack arm -->
-          <g id="playerArm">
-            <path d="M35 35 L43 47 L52 42" stroke="#111" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-            <text id="weaponIcon" x="48" y="45" font-size="22"></text>
-          </g>
-          <text id="shieldIcon" x="8" y="54" font-size="22" style="display:none">🛡️</text>
+        <svg width="70" height="90" viewBox="0 0 70 90" aria-hidden="true">
+          <circle cx="38" cy="12" r="8" fill="#111"/>
+          <path d="M34 22 L40 42 L32 62 L36 70 L42 52 L48 70 L52 66 L46 48 L50 38 L58 40 L58 34 L48 32 L44 22 Z" fill="#111"/>
+          <text id="weaponIcon" x="48" y="44" font-size="22"></text>
+          <text id="shieldIcon" x="8" y="50" font-size="22" style="display:none">🛡️</text>
         </svg>
       </div>
-      <div id="slashFX">💥</div>
     </div>
 
-    <!-- ROBOT SVG -->
+    <!-- BOT: NORMAL ROBOT -->
     <div class="char" id="bot">
       <div class="sprite" id="botSprite">
-        <svg width="70" height="90" viewBox="0 0 70 90">
-          <ellipse cx="35" cy="88" rx="16" ry="2.4" fill="rgba(0,0,0,.12)"/>
-          <!-- Antenna -->
-          <line x1="35" y1="8" x2="35" y2="16" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/>
-          <circle cx="35" cy="7" r="2.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2"/>
-          <!-- Head -->
-          <rect x="16" y="16" width="38" height="27" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
-          <!-- Ear pod -->
-          <rect x="49" y="24" width="6" height="11" rx="3" fill="#1e293b"/>
-          <circle cx="52" cy="29.5" r="1.8" fill="#38bdf8"/>
-          <!-- Visor & Glowing Eyes -->
-          <rect x="19" y="21" width="26" height="16" rx="7" fill="#0f172a"/>
-          <rect x="23" y="27" width="4.2" height="5.2" rx="2" fill="#38bdf8"/>
-          <rect x="34" y="27" width="4.2" height="5.2" rx="2" fill="#38bdf8"/>
-          <!-- Neck -->
-          <rect x="30" y="43" width="10" height="4" rx="2" fill="#334155"/>
-          <!-- Back arm -->
-          <path d="M23 50 L16 61 L15 68" stroke="#cbd5e1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-          <circle cx="15" cy="69" r="3.5" fill="#1e293b"/>
-          <!-- Torso -->
-          <rect x="22" y="46" width="26" height="22" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
-          <path d="M25 54 Q35 59 45 54" stroke="#334155" stroke-width="2.5" fill="none"/>
-          <circle cx="31" cy="52" r="2" fill="#38bdf8"/>
-          <rect x="25" y="64" width="20" height="5" rx="2.5" fill="#1e293b"/>
-          <!-- Legs & Boots -->
-          <line x1="29" y1="69" x2="27" y2="83" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round"/>
-          <line x1="41" y1="69" x2="43" y2="83" stroke="#cbd5e1" stroke-width="6.5" stroke-linecap="round"/>
-          <rect x="20" y="82" width="12" height="5.5" rx="2.7" fill="#1e293b"/>
-          <rect x="38" y="82" width="12" height="5.5" rx="2.7" fill="#1e293b"/>
-          <!-- Front arm -->
-          <path d="M46 50 L53 61 L52 68" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-          <circle cx="52" cy="69" r="3.8" fill="#1e293b"/>
+        <svg id="botNormalSVG" width="110" height="130" viewBox="0 0 110 130" aria-hidden="true">
+          <circle cx="55" cy="18" r="18" fill="#fff" stroke="#111" stroke-width="2.5"/>
+          <rect x="42" y="12" width="26" height="9" rx="4" fill="#111"/>
+          <circle cx="50" cy="16" r="2" fill="#38bdf8"/>
+          <circle cx="62" cy="16" r="2" fill="#38bdf8"/>
+          <rect x="40" y="38" width="30" height="38" rx="6" fill="#fff" stroke="#111" stroke-width="2.5"/>
+          <rect x="46" y="46" width="18" height="10" rx="2" fill="#e2e8f0" stroke="#111"/>
+          <line x1="42" y1="44" x2="28" y2="56" stroke="#111" stroke-width="5" stroke-linecap="round"/>
+          <line x1="68" y1="44" x2="82" y2="56" stroke="#111" stroke-width="5" stroke-linecap="round"/>
+          <line x1="48" y1="76" x2="42" y2="98" stroke="#111" stroke-width="5" stroke-linecap="round"/>
+          <line x1="62" y1="76" x2="68" y2="98" stroke="#111" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+
+        <!-- OP BOT: SPIKY CROWN, RED VISOR, RED CORE, C-CLAW, SEGMENTED LIMBS -->
+        <svg id="botOpSVG" width="110" height="130" viewBox="0 0 110 130" style="display:none" aria-hidden="true">
+          <polygon points="55,2 62,14 74,6 72,18 86,12 76,28 68,26 60,32 52,26 44,32 38,22 48,18 44,6 54,14" fill="#111" stroke="#111" stroke-width="2"/>
+          <polygon points="55,2 62,14 74,6 72,18 86,12 76,28" fill="#ef4444"/>
+          <path d="M40 28 L72 28 L74 48 L38 48 Z" fill="#fff" stroke="#111" stroke-width="2.5"/>
+          <rect x="42" y="34" width="28" height="10" rx="5" fill="#dc2626"/>
+          <circle cx="51" cy="39" r="3" fill="#fff"/>
+          <circle cx="61" cy="39" r="3" fill="#fff"/>
+          <path d="M38 48 L44 48 L44 62 L38 62 Z" fill="#dc2626"/>
+          <path d="M68 48 L74 48 L74 62 L68 62 Z" fill="#dc2626"/>
+          <rect x="30" y="58" width="52" height="44" rx="4" fill="#fff" stroke="#111" stroke-width="2.5"/>
+          <rect x="40" y="66" width="32" height="28" rx="3" fill="#1f2937" stroke="#ef4444" stroke-width="2"/>
+          <circle cx="56" cy="80" r="9" fill="#ef4444"/>
+          <circle cx="56" cy="80" r="4" fill="#fecaca"/>
+          <rect x="34" y="68" width="4" height="4" fill="#ef4444"/>
+          <rect x="74" y="68" width="4" height="4" fill="#ef4444"/>
+          <path d="M28 62 C8 62 8 92 28 92" fill="none" stroke="#111" stroke-width="7" stroke-linecap="round"/>
+          <path d="M28 62 C8 62 8 92 28 92" fill="none" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="88" cy="64" r="6" fill="#d1d5db" stroke="#111" stroke-width="2"/>
+          <circle cx="96" cy="74" r="6" fill="#d1d5db" stroke="#111" stroke-width="2"/>
+          <circle cx="96" cy="86" r="6" fill="#111"/>
+          <circle cx="46" cy="108" r="6" fill="#d1d5db" stroke="#111" stroke-width="2"/>
+          <circle cx="42" cy="118" r="6" fill="#d1d5db" stroke="#111" stroke-width="2"/>
+          <circle cx="66" cy="108" r="6" fill="#d1d5db" stroke="#111" stroke-width="2"/>
+          <circle cx="70" cy="118" r="6" fill="#111"/>
         </svg>
       </div>
     </div>
@@ -248,37 +332,18 @@ body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111;
   <div id="joy"><div id="joyKnob"></div></div>
 
   <div id="btns">
-    <button class="btn" id="blockBtn" type="button">
-      <span style="font-size:20px">🛡️</span>
-      <span>BLOCK</span>
-    </button>
-    <button class="btn" id="jumpBtn" type="button">
-      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 4 L5 12 H9.5 V19 H14.5 V12 H19 Z" fill="#fff"/>
-      </svg>
-      <span>JUMP</span>
-    </button>
-    <button class="btn" id="dashBtn" type="button">
-      <svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true">
-        <path d="M5 6 L11 12 L5 18 M13 6 L19 12 L13 18" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-      </svg>
-      <span>DASH</span>
-    </button>
-    <button class="btn" id="attackBtn" type="button">
-      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-        <rect x="8" y="8" width="4.2" height="9" rx="2.1" fill="#fff"/>
-        <rect x="13" y="6.5" width="4.2" height="10.5" rx="2.1" fill="#fff"/>
-        <rect x="18" y="7" width="4.2" height="10" rx="2.1" fill="#fff"/>
-        <rect x="23" y="9" width="4.2" height="8" rx="2.1" fill="#fff"/>
-        <path d="M8 15 H27.2 V22 C27.2 26 24 28.5 19.5 28.5 H14.5 C10.5 28.5 8 26 8 22 Z" fill="#fff"/>
-        <path d="M7 16.5 C5.2 16.5 5.2 21 7.5 21 H14 C15.5 21 15.5 17.5 14 17.5 Z" fill="#ef4444"/>
-        <path d="M7.5 17 H13.8 C15 17 15 20.2 13.8 20.2 H7.5 Z" fill="#fff"/>
-        <rect x="10.5" y="30" width="14" height="2.6" rx="1.3" fill="#fff"/>
-      </svg>
-      <span>ATTACK</span>
-    </button>
+    <div class="btnRow">
+      <button class="btn small" id="throwBtn" type="button">🦯<span>CHUCK</span></button>
+      <button class="btn small" id="blockBtn" type="button">🛡️<span>BLOCK</span></button>
+      <button class="btn medium" id="jumpBtn" type="button">↑<span>JUMP</span></button>
+      <button class="btn medium" id="dashBtn" type="button">»<span>DASH</span></button>
+    </div>
+    <button class="btn big" id="attackBtn" type="button">✊<span>ATTACK</span></button>
   </div>
 </div>
+
+<div id="deathOverlay"></div>
+<div id="deathText">💀 YOU DIED</div>
 
 <script type="module" src="js/stick-fighter/main.js"></script>
 </body>

@@ -1,8 +1,11 @@
 import {
+  BOT_STATS,
+  MAPS,
   SHOP_PRICES,
   WEAPONS,
   clamp,
   formatTimer,
+  getPlatformBounds,
   loadProgress,
   saveProgress,
   buyShopItem,
@@ -15,15 +18,25 @@ import {
   triggerDash,
   triggerBlock,
   triggerAttack,
+  triggerThrow,
   tickTimer,
   stepMatch,
+  finishMatch,
 } from './engine.js';
 
 const progress = loadProgress();
 let botType = 'easy';
-const match = createMatch(390, botType, progress);
+let selectedMap = 'city';
+let mode = 'bot';
+const match = createMatch(window.innerWidth || 390, botType, progress, mode, selectedMap);
 
+/* ---------- DOM elements ---------- */
+const loadingEl = document.getElementById('loading');
+const loadBarEl = document.getElementById('loadBar');
+const loadTextEl = document.getElementById('loadText');
 const menuEl = document.getElementById('menu');
+const mapsEl = document.getElementById('maps');
+const lobbyEl = document.getElementById('lobby');
 const shopEl = document.getElementById('shop');
 const loadoutEl = document.getElementById('loadout');
 const gameEl = document.getElementById('game');
@@ -32,6 +45,8 @@ const playerEl = document.getElementById('player');
 const playerSpriteEl = document.getElementById('playerSprite');
 const botEl = document.getElementById('bot');
 const botSpriteEl = document.getElementById('botSprite');
+const botNormalSvg = document.getElementById('botNormalSVG');
+const botOpSvg = document.getElementById('botOpSVG');
 const playerBarEl = document.getElementById('playerBar');
 const botBarEl = document.getElementById('botBar');
 const timerEl = document.getElementById('timer');
@@ -39,18 +54,37 @@ const msgEl = document.getElementById('msg');
 const weaponInfoEl = document.getElementById('weaponInfo');
 const weaponIconEl = document.getElementById('weaponIcon');
 const shieldIconEl = document.getElementById('shieldIcon');
-const slashFxEl = document.getElementById('slashFX');
 const blockBtn = document.getElementById('blockBtn');
+const throwBtn = document.getElementById('throwBtn');
 const joyEl = document.getElementById('joy');
 const joyKnobEl = document.getElementById('joyKnob');
+const menuCoinsEl = document.getElementById('menuCoins');
+const shopCoinsEl = document.getElementById('shopCoins');
+const gameCoinsEl = document.getElementById('gameCoins');
+const menuLoadoutEl = document.getElementById('menuLoadout');
+const deathOverlayEl = document.getElementById('deathOverlay');
+const deathTextEl = document.getElementById('deathText');
+const roomCodeEl = document.getElementById('roomCode');
+const hostWaitEl = document.getElementById('hostWait');
+const hostStatusEl = document.getElementById('hostStatus');
+const start1v1Btn = document.getElementById('start1v1Btn');
+const joinCodeEl = document.getElementById('joinCode');
+const joinMsgEl = document.getElementById('joinMsg');
 
+/* ---------- State ---------- */
 let timerInterval = null;
 let endTimeout = null;
 let msgTimeout = null;
-let animTimeout = null;
+let matchEnded = false;
 let joyInput = 0;
 let keyLeft = false;
 let keyRight = false;
+let netTick = 0;
+
+/* ---------- Online 1v1 state ---------- */
+let peer = null;
+let conn = null;
+let roomCode = '';
 
 function getStageWidth() {
   const rect = stageEl.getBoundingClientRect();
@@ -62,14 +96,25 @@ function persistAndRefresh() {
   updateProgressUI();
 }
 
+function setShopStatus(id, owned, price, coins) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = owned
+    ? 'Owned!'
+    : coins >= price
+      ? 'Ready to buy!'
+      : `Need ${price - coins} more`;
+}
+
 function updateProgressUI() {
-  const { coins, ownsSword, ownsAxe, ownsShield, loadoutWeapon, loadoutShield } = progress;
-  document.getElementById('menuCoins').textContent = coins;
-  document.getElementById('shopCoins').textContent = coins;
-  document.getElementById('gameCoins').textContent = coins;
+  const { coins, ownsSword, ownsAxe, ownsSpear, ownsShield, loadoutWeapon, loadoutShield } = progress;
+  menuCoinsEl.textContent = coins;
+  shopCoinsEl.textContent = coins;
+  gameCoinsEl.textContent = coins;
 
   const sb = document.getElementById('buySwordBtn');
   const ab = document.getElementById('buyAxeBtn');
+  const spb = document.getElementById('buySpearBtn');
   const sh = document.getElementById('buyShieldBtn');
 
   sb.textContent = ownsSword ? '✅ OWNED' : `BUY - ${SHOP_PRICES.sword}`;
@@ -78,45 +123,36 @@ function updateProgressUI() {
   ab.textContent = ownsAxe ? '✅ OWNED' : `BUY - ${SHOP_PRICES.axe}`;
   ab.disabled = ownsAxe || coins < SHOP_PRICES.axe;
 
+  spb.textContent = ownsSpear ? '✅ OWNED' : `BUY - ${SHOP_PRICES.spear}`;
+  spb.disabled = ownsSpear || coins < SHOP_PRICES.spear;
+
   sh.textContent = ownsShield ? '✅ OWNED' : `BUY - ${SHOP_PRICES.shield}`;
   sh.disabled = ownsShield || coins < SHOP_PRICES.shield;
 
-  document.getElementById('swordStatus').textContent = ownsSword
-    ? 'Owned!'
-    : coins >= SHOP_PRICES.sword
-      ? 'Ready to buy!'
-      : `Need ${SHOP_PRICES.sword - coins} more`;
-  document.getElementById('axeStatus').textContent = ownsAxe
-    ? 'Owned!'
-    : coins >= SHOP_PRICES.axe
-      ? 'Ready to buy!'
-      : `Need ${SHOP_PRICES.axe - coins} more`;
-  document.getElementById('shieldStatus').textContent = ownsShield
-    ? 'Owned!'
-    : coins >= SHOP_PRICES.shield
-      ? 'Ready to buy!'
-      : `Need ${SHOP_PRICES.shield - coins} more`;
+  setShopStatus('swordStatus', ownsSword, SHOP_PRICES.sword, coins);
+  setShopStatus('axeStatus', ownsAxe, SHOP_PRICES.axe, coins);
+  setShopStatus('spearStatus', ownsSpear, SHOP_PRICES.spear, coins);
+  setShopStatus('shieldStatus', ownsShield, SHOP_PRICES.shield, coins);
 
   document.getElementById('loadNone').classList.toggle('on', loadoutWeapon === 'none');
   document.getElementById('loadSword').classList.toggle('on', loadoutWeapon === 'sword');
   document.getElementById('loadAxe').classList.toggle('on', loadoutWeapon === 'axe');
+  document.getElementById('loadSpear').classList.toggle('on', loadoutWeapon === 'spear');
   document.getElementById('loadShieldBtn').classList.toggle('on', loadoutShield);
 
-  document.getElementById('loadWeaponNote').textContent = `Equipped: ${loadoutWeapon}`;
-  document.getElementById('loadShieldNote').textContent = loadoutShield
-    ? 'Shield ON - BLOCK blocks 3/4'
-    : 'Shield OFF';
-  document.getElementById('menuLoadout').textContent =
-    `Loadout: ${loadoutWeapon}${loadoutShield ? ' + Shield' : ''}`;
+  const weaponLabel = (WEAPONS[loadoutWeapon] || WEAPONS.none).label;
+  menuLoadoutEl.textContent = `Loadout: ${weaponLabel}${loadoutShield ? ' + 🛡️ Shield' : ''} | Map: ${selectedMap.toUpperCase()}`;
 }
 
 function updateWeaponUI() {
-  const w = WEAPONS[match.equipped];
+  const w = WEAPONS[match.equipped] || WEAPONS.none;
   weaponIconEl.textContent = w.icon;
   shieldIconEl.style.display = match.shieldOn ? 'block' : 'none';
   blockBtn.classList.toggle('show', match.shieldOn);
   blockBtn.classList.toggle('active', match.isBlocking);
-  weaponInfoEl.textContent = `${w.label}${match.shieldOn ? ' + 🛡️ Shield' : ''}`;
+  throwBtn.classList.toggle('show', match.equipped === 'spear');
+  const extra = mode === '1v1' ? ' | 🌍 1V1' : mode === 'bot' && botType === 'op' ? ' | 🔥 OP BOT!' : '';
+  weaponInfoEl.textContent = `${w.label}${match.shieldOn ? ' + 🛡️ Shield' : ''}${extra}`;
 }
 
 function showMsg(text, duration = 1500) {
@@ -138,7 +174,7 @@ function doHitAnim(el) {
 
 function renderArena() {
   playerEl.style.left = `${match.px}px`;
-  playerEl.style.top = `calc(55% - ${match.py}px)`;
+  playerEl.style.top = `calc(58% - ${match.py}px)`;
   playerSpriteEl.classList.toggle('flip', match.facing < 0);
 
   botEl.style.left = `${match.bx}px`;
@@ -158,39 +194,105 @@ function stopMatchTimers() {
   clearTimeout(msgTimeout);
 }
 
+function resetJoystick() {
+  joyPointerId = null;
+  joyInput = 0;
+  joyKnobEl.style.transform = 'translate(0px, 0px)';
+}
+
+function closeConnection() {
+  if (conn) {
+    try {
+      conn.close();
+    } catch {
+      // ignore close errors
+    }
+  }
+  if (peer) {
+    try {
+      peer.destroy();
+    } catch {
+      // ignore destroy errors
+    }
+  }
+  conn = null;
+  peer = null;
+  hostWaitEl.style.display = 'none';
+  hostStatusEl.textContent = '';
+  roomCodeEl.textContent = '----';
+  start1v1Btn.disabled = true;
+  joinMsgEl.textContent = '';
+}
+
 function returnToMenu() {
   match.playing = false;
+  matchEnded = false;
   stopMatchTimers();
   resetJoystick();
   keyLeft = false;
   keyRight = false;
+  deathOverlayEl.style.display = 'none';
+  deathTextEl.style.display = 'none';
   gameEl.style.display = 'none';
+  lobbyEl.style.display = 'none';
+  mapsEl.style.display = 'none';
+  shopEl.style.display = 'none';
+  loadoutEl.style.display = 'none';
   menuEl.style.display = 'flex';
+  msgEl.textContent = '';
+  if (mode === '1v1') {
+    closeConnection();
+  }
+  mode = 'bot';
   updateProgressUI();
 }
 
 function handleMatchEnded(ended) {
-  if (!ended) return;
+  if (!ended || matchEnded) return;
+  matchEnded = true;
   stopMatchTimers();
   if (ended.won) {
     persistAndRefresh();
-    msgEl.textContent = `YOU WIN! +${ended.reward} coins!`;
+    if (mode === '1v1') {
+      msgEl.textContent = '🏆 YOU WIN THE 1V1!';
+    } else if (botType === 'op') {
+      msgEl.textContent = `🔥 OP DESTROYED! +${ended.reward} coins!`;
+    } else {
+      msgEl.textContent = `💥 BOT DESTROYED! +${ended.reward} coins!`;
+    }
   } else {
-    msgEl.textContent = 'BOT WINS!';
+    msgEl.textContent = mode === '1v1' ? '💀 YOU LOST THE 1V1!' : '💀 BOT WINS!';
+    deathOverlayEl.style.display = 'block';
+    deathTextEl.style.display = 'block';
   }
   renderArena();
-  endTimeout = setTimeout(returnToMenu, 2600);
+  endTimeout = setTimeout(returnToMenu, 3000);
 }
 
 function handleStartGame() {
   stopMatchTimers();
+  matchEnded = false;
+  netTick = 0;
+  deathOverlayEl.style.display = 'none';
+  deathTextEl.style.display = 'none';
   menuEl.style.display = 'none';
+  mapsEl.style.display = 'none';
+  lobbyEl.style.display = 'none';
   gameEl.style.display = 'block';
   msgEl.textContent = '';
-  slashFxEl.style.display = 'none';
+  playerEl.classList.remove('hit');
+  botEl.classList.remove('hit');
 
   const width = getStageWidth();
-  startMatch(match, width, botType, progress);
+  startMatch(match, width, botType, progress, mode, selectedMap);
+  stageEl.dataset.map = match.map;
+
+  const isOp = mode === 'bot' && botType === 'op';
+  botNormalSvg.style.display = isOp ? 'none' : 'block';
+  botOpSvg.style.display = isOp ? 'block' : 'none';
+  botEl.style.filter = isOp ? 'drop-shadow(0 0 12px #ef4444)' : 'none';
+  if (isOp) showMsg('🔥 OP BOT - YOUR DESIGN!', 0);
+
   timerEl.textContent = formatTimer(match.time);
   updateProgressUI();
   updateWeaponUI();
@@ -217,6 +319,9 @@ function syncMoveInput() {
 function loop() {
   if (!match.playing) return;
   syncMoveInput();
+  if (mode === '1v1' && ++netTick % 2 === 0) {
+    sendNet({ type: 'pos', x: match.px });
+  }
   const step = stepMatch(match, progress);
   if (step.blocked && step.message) {
     showMsg(step.message);
@@ -249,51 +354,212 @@ function handleBlock() {
 function handleAttack() {
   const res = triggerAttack(match, progress);
   if (!res.attacked) return;
-  clearTimeout(animTimeout);
-  playerEl.classList.remove('punch', 'swordSlash', 'axeChop');
-  void playerEl.offsetWidth;
-  playerEl.classList.add(res.anim);
-  slashFxEl.textContent = res.fx;
-  slashFxEl.style.display = 'block';
-  animTimeout = setTimeout(() => {
-    slashFxEl.style.display = 'none';
-    playerEl.classList.remove('punch', 'swordSlash', 'axeChop');
-  }, 300);
-
   if (res.hit) {
     doHitAnim(botEl);
+    if (mode === '1v1') {
+      sendNet({ type: 'hit', dmg: (WEAPONS[match.equipped] || WEAPONS.none).dmg });
+    }
     renderArena();
   }
-  if (res.ended) {
-    handleMatchEnded(res.ended);
+  if (res.ended) handleMatchEnded(res.ended);
+}
+
+function handleThrow() {
+  const res = triggerThrow(match, progress);
+  if (!res.thrown) return;
+  if (res.hit) {
+    doHitAnim(botEl);
+    showMsg(`🦯 CHUCK! ${res.dmg} dmg!`, 1200);
+    if (mode === '1v1') sendNet({ type: 'hit', dmg: res.dmg });
+    renderArena();
+  } else {
+    showMsg('🦯 CHUCK!', 900);
+  }
+  if (res.ended) handleMatchEnded(res.ended);
+}
+
+/* ---------- Online 1v1 ---------- */
+function sendNet(payload) {
+  if (conn && conn.open) conn.send(payload);
+}
+
+function handleNet(data) {
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'start') {
+    if (MAPS.includes(data.map)) selectedMap = data.map;
+    mode = '1v1';
+    lobbyEl.style.display = 'none';
+    handleStartGame();
+  } else if (data.type === 'pos') {
+    if (typeof data.x === 'number') {
+      const { minX, maxX } = getPlatformBounds(match.stageWidth);
+      match.bx = clamp(minX + maxX - data.x, minX, maxX);
+    }
+  } else if (data.type === 'hit') {
+    if (!match.playing) return;
+    const dmg = Number(data.dmg) || 0;
+    match.pHealth = Math.max(0, match.pHealth - dmg);
+    doHitAnim(playerEl);
+    if (match.pHealth <= 0) {
+      const ended = finishMatch(match, false, progress);
+      renderArena();
+      handleMatchEnded(ended);
+    } else {
+      renderArena();
+    }
   }
 }
 
-/* ---------- Menu, Shop & Loadout Wiring ---------- */
+function handleOpponentLeft() {
+  if (mode === '1v1' && match.playing) {
+    match.playing = false;
+    stopMatchTimers();
+    msgEl.textContent = 'Opponent disconnected';
+    endTimeout = setTimeout(returnToMenu, 1500);
+  }
+}
+
+function hostGame() {
+  if (!window.Peer) {
+    hostStatusEl.textContent = 'Online play needs internet (PeerJS did not load).';
+    return;
+  }
+  closeConnection();
+  isHost = true;
+  roomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
+  roomCodeEl.textContent = roomCode;
+  hostWaitEl.style.display = 'block';
+  hostStatusEl.textContent = 'Waiting for player...';
+  start1v1Btn.disabled = true;
+
+  try {
+    peer = new window.Peer(`stick-${roomCode}`);
+  } catch {
+    hostStatusEl.textContent = 'Could not start host.';
+    return;
+  }
+  peer.on('open', () => {
+    if (roomCodeEl.textContent === '----') roomCodeEl.textContent = roomCode;
+    hostStatusEl.textContent = `Code ${roomCode} ready. Share it!`;
+  });
+  peer.on('connection', (c) => {
+    conn = c;
+    const ready = () => {
+      hostStatusEl.textContent = '✅ Joined! Press START';
+      start1v1Btn.disabled = false;
+    };
+    if (c.open) ready();
+    else c.on('open', ready);
+    c.on('data', handleNet);
+    c.on('close', () => {
+      start1v1Btn.disabled = true;
+      hostStatusEl.textContent = 'Opponent left.';
+      handleOpponentLeft();
+    });
+  });
+  peer.on('error', (err) => {
+    hostStatusEl.textContent = `Connection error: ${err.type}`;
+    start1v1Btn.disabled = true;
+  });
+}
+
+function joinGame() {
+  const code = joinCodeEl.value.toUpperCase().trim();
+  if (code.length !== 4) {
+    joinMsgEl.textContent = 'Enter the 4-letter room code.';
+    return;
+  }
+  if (!window.Peer) {
+    joinMsgEl.textContent = 'Online play needs internet (PeerJS did not load).';
+    return;
+  }
+  closeConnection();
+  isHost = false;
+  roomCode = code;
+  peer = new window.Peer();
+  peer.on('open', () => {
+    conn = peer.connect(`stick-${code}`);
+    conn.on('open', () => {
+      joinMsgEl.textContent = '✅ Connected! Waiting for host to start...';
+    });
+    conn.on('data', handleNet);
+    conn.on('close', handleOpponentLeft);
+  });
+  peer.on('error', (err) => {
+    joinMsgEl.textContent =
+      err.type === 'peer-unavailable' ? '❌ Room not found. Check the code.' : `❌ ${err.type}`;
+  });
+}
+
+function hostStart1v1() {
+  if (!conn || !conn.open) {
+    hostStatusEl.textContent = 'Waiting for a player to join...';
+    return;
+  }
+  sendNet({ type: 'start', map: selectedMap });
+  lobbyEl.style.display = 'none';
+  handleStartGame();
+}
+
+/* ---------- Menu, Maps, Shop & Loadout Wiring ---------- */
 document.querySelectorAll('.botBtn').forEach((btn) => {
   btn.addEventListener('click', () => {
-    botType = btn.dataset.bot;
+    botType = BOT_STATS[btn.dataset.bot] ? btn.dataset.bot : 'easy';
     document.querySelectorAll('.botBtn').forEach((b) => b.classList.toggle('selected', b === btn));
   });
 });
 
-document.getElementById('playBtn').addEventListener('click', handleStartGame);
-document.getElementById('openShopBtn').addEventListener('click', () => {
+document.querySelectorAll('.mapCard').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedMap = MAPS.includes(btn.dataset.map) ? btn.dataset.map : 'city';
+    document.querySelectorAll('.mapCard').forEach((c) => c.classList.toggle('selected', c === btn));
+    updateProgressUI();
+  });
+});
+
+function openMaps(nextMode) {
+  mode = nextMode === '1v1' ? '1v1' : 'bot';
+  mapsEl.style.display = 'flex';
+}
+
+function closeMaps() {
+  mapsEl.style.display = 'none';
+}
+
+function confirmMap() {
+  closeMaps();
+  if (mode === '1v1') {
+    lobbyEl.style.display = 'flex';
+  } else {
+    handleStartGame();
+  }
+}
+
+function openShop() {
   shopEl.style.display = 'flex';
   updateProgressUI();
-});
-document.getElementById('closeShopBtn').addEventListener('click', () => {
+}
+
+function closeShop() {
   shopEl.style.display = 'none';
-});
-document.getElementById('loadoutBtn').addEventListener('click', () => {
+}
+
+function openLoadout() {
   loadoutEl.style.display = 'flex';
   updateProgressUI();
-});
-document.getElementById('closeLoadoutBtn').addEventListener('click', () => {
+}
+
+function closeLoadout() {
   loadoutEl.style.display = 'none';
   persistAndRefresh();
-});
-document.getElementById('exitMatchBtn').addEventListener('click', returnToMenu);
+}
+
+function closeLobby() {
+  lobbyEl.style.display = 'none';
+  closeConnection();
+  mode = 'bot';
+  updateProgressUI();
+}
 
 function handleBuy(item) {
   const res = buyShopItem(progress, item);
@@ -301,9 +567,6 @@ function handleBuy(item) {
     persistAndRefresh();
   }
 }
-document.getElementById('buySwordBtn').addEventListener('click', () => handleBuy('sword'));
-document.getElementById('buyAxeBtn').addEventListener('click', () => handleBuy('axe'));
-document.getElementById('buyShieldBtn').addEventListener('click', () => handleBuy('shield'));
 
 function handleEquip(weapon) {
   const res = equipWeapon(progress, weapon);
@@ -313,17 +576,40 @@ function handleEquip(weapon) {
   }
   persistAndRefresh();
 }
-document.getElementById('loadNone').addEventListener('click', () => handleEquip('none'));
-document.getElementById('loadSword').addEventListener('click', () => handleEquip('sword'));
-document.getElementById('loadAxe').addEventListener('click', () => handleEquip('axe'));
-document.getElementById('loadShieldBtn').addEventListener('click', () => {
+
+function handleShieldToggle() {
   const res = toggleShieldLoadout(progress);
   if (!res.ok && res.message) {
     alert(res.message);
     return;
   }
   persistAndRefresh();
-});
+}
+
+document.getElementById('playBtn').addEventListener('click', () => openMaps('bot'));
+document.getElementById('onlineBtn').addEventListener('click', () => openMaps('1v1'));
+document.getElementById('openLoadoutBtn').addEventListener('click', openLoadout);
+document.getElementById('openShopBtn').addEventListener('click', openShop);
+document.getElementById('confirmMapBtn').addEventListener('click', confirmMap);
+document.getElementById('closeMapsBtn').addEventListener('click', closeMaps);
+document.getElementById('closeShopBtn').addEventListener('click', closeShop);
+document.getElementById('closeLoadoutBtn').addEventListener('click', closeLoadout);
+document.getElementById('closeLobbyBtn').addEventListener('click', closeLobby);
+document.getElementById('hostBtn').addEventListener('click', hostGame);
+document.getElementById('joinBtn').addEventListener('click', joinGame);
+start1v1Btn.addEventListener('click', hostStart1v1);
+document.getElementById('exitMatchBtn').addEventListener('click', returnToMenu);
+
+document.getElementById('buySwordBtn').addEventListener('click', () => handleBuy('sword'));
+document.getElementById('buyAxeBtn').addEventListener('click', () => handleBuy('axe'));
+document.getElementById('buySpearBtn').addEventListener('click', () => handleBuy('spear'));
+document.getElementById('buyShieldBtn').addEventListener('click', () => handleBuy('shield'));
+
+document.getElementById('loadNone').addEventListener('click', () => handleEquip('none'));
+document.getElementById('loadSword').addEventListener('click', () => handleEquip('sword'));
+document.getElementById('loadAxe').addEventListener('click', () => handleEquip('axe'));
+document.getElementById('loadSpear').addEventListener('click', () => handleEquip('spear'));
+document.getElementById('loadShieldBtn').addEventListener('click', handleShieldToggle);
 
 /* ---------- Action Buttons (Touch + Mouse) ---------- */
 function bindActionButton(el, fn) {
@@ -336,6 +622,7 @@ bindActionButton(document.getElementById('jumpBtn'), handleJump);
 bindActionButton(document.getElementById('dashBtn'), handleDash);
 bindActionButton(document.getElementById('attackBtn'), handleAttack);
 bindActionButton(blockBtn, handleBlock);
+bindActionButton(throwBtn, handleThrow);
 
 /* ---------- Virtual Joystick (Touch + Mouse) ---------- */
 let joyPointerId = null;
@@ -355,12 +642,6 @@ function updateJoystickFromPoint(clientX, clientY) {
   joyKnobEl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
   const normX = clamp(dx / JOY_MAX_RADIUS, -1, 1);
   joyInput = Math.abs(normX) < 0.12 ? 0 : normX;
-}
-
-function resetJoystick() {
-  joyPointerId = null;
-  joyInput = 0;
-  joyKnobEl.style.transform = 'translate(0px, 0px)';
 }
 
 joyEl.addEventListener('pointerdown', (e) => {
@@ -389,6 +670,10 @@ joyEl.addEventListener('pointercancel', (e) => {
 
 /* ---------- Keyboard Support ---------- */
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') {
+    if (gameEl.style.display === 'block') returnToMenu();
+    return;
+  }
   if (!match.playing) return;
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyLeft = true;
   else if (e.code === 'ArrowRight' || e.code === 'KeyD') keyRight = true;
@@ -404,8 +689,9 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyB' || e.code === 'KeyK') {
     e.preventDefault();
     handleBlock();
-  } else if (e.code === 'Escape') {
-    returnToMenu();
+  } else if (e.code === 'KeyT' || e.code === 'KeyC') {
+    e.preventDefault();
+    handleThrow();
   }
 });
 
@@ -421,4 +707,19 @@ window.addEventListener('resize', () => {
   }
 });
 
+/* ---------- Loading Screen ---------- */
 updateProgressUI();
+let loadP = 0;
+const loadTimer = setInterval(() => {
+  loadP += Math.random() * 18;
+  if (loadP >= 100) {
+    loadP = 100;
+    clearInterval(loadTimer);
+    setTimeout(() => {
+      loadingEl.style.display = 'none';
+      menuEl.style.display = 'flex';
+    }, 400);
+  }
+  loadBarEl.style.width = `${loadP}%`;
+  loadTextEl.textContent = `LOADING... ${Math.floor(loadP)}%`;
+}, 180);

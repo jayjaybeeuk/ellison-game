@@ -9,8 +9,8 @@ A tiny arcade of browser games. [`index.html`](index.html) is the menu:
 | 🐦 **Dad Attack** | [`dad-attack.html`](dad-attack.html) | `js/dad-attack/` |
 | 🥊 **Stick Fighter** | [`stick-fighter.html`](stick-fighter.html) | `js/stick-fighter/` |
 
-Each game uses native ES modules (`<script type="module">`) — no build step, no runtime
-dependencies, and no backend.
+Each game uses native ES modules (`<script type="module">`) — no build step and no backend.
+Stick Fighter's optional 1v1 online mode loads PeerJS from unpkg.
 
 ## Play
 
@@ -78,11 +78,14 @@ dad. Score is survival time plus stars, and your best is saved in `localStorage`
 
 ### 🥊 Stick Fighter
 
-Duel Easy, Medium, and Boss robots in a 3-minute platform brawl. Use the on-screen
-joystick and `JUMP`, `DASH`, `ATTACK`, and `BLOCK` buttons (or `←`/`→`, `↑`, `Shift`,
-`Space`, and `B` on keyboard), earn coins for victories, and visit the shop and loadout
-menus to buy and equip the 🗡️ Sword, 🪓 Axe, and 🛡️ Shield (blocks 3/4 damage). Coins
-and unlocked gear are saved in `localStorage`.
+Duel Easy, Medium, Boss, and the 🔥 OP Bot across four maps (City, Desert, Neon, Forest)
+in a 3-minute platform brawl. The OP Bot has the spiky crown, red visor, red core, and
+C-claw design. Use the on-screen joystick and `JUMP`, `DASH`, `ATTACK`, `BLOCK`, and
+`CHUCK` buttons (or `←`/`→`, `↑`, `Shift`, `Space`, `B`/`K`, and `T`/`C` on keyboard),
+earn coins for victories, and visit the shop and loadout menus to buy and equip the
+🗡️ Sword, 🪓 Axe, 🦯 Spear (throw it with CHUCK for 30 damage), and 🛡️ Shield (blocks
+3/4 damage). Pick ⚔️ 1V1 ONLINE to host or join a room with a 4-letter code (uses
+PeerJS from a CDN). Coins and unlocked gear are saved in `localStorage`.
 
 ## Deploy to Vercel
 

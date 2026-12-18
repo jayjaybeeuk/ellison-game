@@ -2,6 +2,7 @@ export const STORAGE_KEYS = {
   coins: 'bf_coins',
   sword: 'bf_sword',
   axe: 'bf_axe',
+  spear: 'bf_spear',
   shield: 'bf_shield',
   loadWeapon: 'bf_load_weapon',
   loadShield: 'bf_load_shield',
@@ -11,21 +12,26 @@ export const BOT_STATS = {
   easy: { hp: 100, speed: 1.4, dmg: 6, name: 'EASY', reward: 10 },
   medium: { hp: 140, speed: 2.2, dmg: 10, name: 'MEDIUM', reward: 25 },
   boss: { hp: 220, speed: 2.8, dmg: 15, name: 'BOSS', reward: 50 },
+  op: { hp: 400, speed: 4.0, dmg: 25, name: 'OP', reward: 100 },
 };
 
 export const WEAPONS = {
-  none: { range: 100, dmg: 12, icon: '', label: '👊 Fists' },
-  sword: { range: 150, dmg: 22, icon: '🗡️', label: '🗡️ Sword' },
-  axe: { range: 110, dmg: 35, icon: '🪓', label: '🪓 Axe' },
+  none: { range: 100, dmg: 12, icon: '', label: '👊 Fists', cooldown: 1000 },
+  sword: { range: 150, dmg: 22, icon: '🗡️', label: '🗡️ Sword', cooldown: 1000 },
+  axe: { range: 110, dmg: 35, icon: '🪓', label: '🪓 Axe', cooldown: 1500 },
+  spear: { range: 180, dmg: 18, icon: '🦯', label: '🦯 Spear', cooldown: 800 },
 };
 
 export const SHOP_PRICES = {
   sword: 100,
   axe: 100,
+  spear: 400,
   shield: 120,
 };
 
-export const CHAR_WIDTH = 70;
+export const MAPS = ['city', 'desert', 'neon', 'forest'];
+
+export const CHAR_WIDTH = 110;
 export const ROUND_TIME = 180;
 export const PLAYER_MAX_HP = 100;
 export const PLAYER_MOVE_SPEED = 4.6;
@@ -35,6 +41,16 @@ export const DASH_DISTANCE = 110;
 export const DASH_COOLDOWN = 30;
 export const BLOCK_DURATION = 50;
 export const KNOCKBACK_DISTANCE = 25;
+export const SPEAR_THROW_DMG = 30;
+export const SPEAR_THROW_RANGE = 250;
+export const SPEAR_THROW_COOLDOWN = 3000;
+
+const OWNED_FLAG = {
+  sword: 'ownsSword',
+  axe: 'ownsAxe',
+  spear: 'ownsSpear',
+  shield: 'ownsShield',
+};
 
 export function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -59,6 +75,7 @@ export function createDefaultProgress() {
     coins: 0,
     ownsSword: false,
     ownsAxe: false,
+    ownsSpear: false,
     ownsShield: false,
     loadoutWeapon: 'none',
     loadoutShield: false,
@@ -73,17 +90,18 @@ export function loadProgress(storage = globalThis.localStorage) {
     const coins = Number.isFinite(rawCoins) && rawCoins > 0 ? rawCoins : 0;
     const ownsSword = storage.getItem(STORAGE_KEYS.sword) === 'yes';
     const ownsAxe = storage.getItem(STORAGE_KEYS.axe) === 'yes';
+    const ownsSpear = storage.getItem(STORAGE_KEYS.spear) === 'yes';
     const ownsShield = storage.getItem(STORAGE_KEYS.shield) === 'yes';
+    const owned = { sword: ownsSword, axe: ownsAxe, spear: ownsSpear };
     const rawWeapon = storage.getItem(STORAGE_KEYS.loadWeapon) || 'none';
     const validWeapon =
-      (rawWeapon === 'sword' && ownsSword) || (rawWeapon === 'axe' && ownsAxe)
-        ? rawWeapon
-        : 'none';
+      rawWeapon === 'none' || (WEAPONS[rawWeapon] && owned[rawWeapon]) ? rawWeapon : 'none';
     const loadoutShield = storage.getItem(STORAGE_KEYS.loadShield) === 'yes' && ownsShield;
     return {
       coins,
       ownsSword,
       ownsAxe,
+      ownsSpear,
       ownsShield,
       loadoutWeapon: validWeapon,
       loadoutShield,
@@ -99,6 +117,7 @@ export function saveProgress(progress, storage = globalThis.localStorage) {
     storage.setItem(STORAGE_KEYS.coins, String(Math.max(0, Math.floor(progress.coins))));
     storage.setItem(STORAGE_KEYS.sword, progress.ownsSword ? 'yes' : 'no');
     storage.setItem(STORAGE_KEYS.axe, progress.ownsAxe ? 'yes' : 'no');
+    storage.setItem(STORAGE_KEYS.spear, progress.ownsSpear ? 'yes' : 'no');
     storage.setItem(STORAGE_KEYS.shield, progress.ownsShield ? 'yes' : 'no');
     storage.setItem(STORAGE_KEYS.loadWeapon, progress.loadoutWeapon);
     storage.setItem(STORAGE_KEYS.loadShield, progress.loadoutShield ? 'yes' : 'no');
@@ -109,26 +128,23 @@ export function saveProgress(progress, storage = globalThis.localStorage) {
 
 export function buyShopItem(progress, item) {
   const price = SHOP_PRICES[item];
-  if (!price) return { ok: false, reason: 'unknown_item' };
-  if (item === 'sword' && progress.ownsSword) return { ok: false, reason: 'already_owned' };
-  if (item === 'axe' && progress.ownsAxe) return { ok: false, reason: 'already_owned' };
-  if (item === 'shield' && progress.ownsShield) return { ok: false, reason: 'already_owned' };
+  const flag = OWNED_FLAG[item];
+  if (!price || !flag) return { ok: false, reason: 'unknown_item' };
+  if (progress[flag]) return { ok: false, reason: 'already_owned' };
   if (progress.coins < price) return { ok: false, reason: 'not_enough_coins' };
 
   progress.coins -= price;
-  if (item === 'sword') progress.ownsSword = true;
-  if (item === 'axe') progress.ownsAxe = true;
-  if (item === 'shield') progress.ownsShield = true;
+  progress[flag] = true;
   return { ok: true, item, price };
 }
 
 export function equipWeapon(progress, weapon) {
   if (!WEAPONS[weapon]) return { ok: false, reason: 'unknown_weapon' };
-  if (weapon === 'sword' && !progress.ownsSword) {
-    return { ok: false, reason: 'not_owned', message: 'Buy Sword first!' };
-  }
-  if (weapon === 'axe' && !progress.ownsAxe) {
-    return { ok: false, reason: 'not_owned', message: 'Buy Axe first!' };
+  const flag = OWNED_FLAG[weapon];
+  if (flag && !progress[flag]) {
+    const name = weapon.charAt(0).toUpperCase() + weapon.slice(1);
+    const suffix = weapon === 'spear' ? ` ${SHOP_PRICES.spear}` : '';
+    return { ok: false, reason: 'not_owned', message: `Buy ${name}${suffix} first!` };
   }
   progress.loadoutWeapon = weapon;
   return { ok: true, weapon };
@@ -142,25 +158,38 @@ export function toggleShieldLoadout(progress) {
   return { ok: true, shield: progress.loadoutShield };
 }
 
-export function createMatch(stageWidth = 390, botType = 'easy', progress = createDefaultProgress()) {
+export function createMatch(
+  stageWidth = 390,
+  botType = 'easy',
+  progress = createDefaultProgress(),
+  mode = 'bot',
+  map = 'city',
+) {
   const chosenBot = BOT_STATS[botType] ? botType : 'easy';
   const stats = BOT_STATS[chosenBot];
+  const chosenMode = mode === '1v1' ? '1v1' : 'bot';
+  const chosenMap = MAPS.includes(map) ? map : 'city';
   const { minX, maxX } = getPlatformBounds(stageWidth);
   const span = maxX - minX;
+  const maxHealth = chosenMode === '1v1' ? PLAYER_MAX_HP : stats.hp;
   return {
     stageWidth,
     botType: chosenBot,
+    mode: chosenMode,
+    map: chosenMap,
     equipped: WEAPONS[progress.loadoutWeapon] ? progress.loadoutWeapon : 'none',
     shieldOn: Boolean(progress.loadoutShield),
     isBlocking: false,
     blockTimer: 0,
+    lastAttack: -Infinity,
+    lastThrow: -Infinity,
     px: clamp(Math.round(minX + span * 0.2), minX, maxX),
     py: 0,
     vy: 0,
     bx: clamp(Math.round(minX + span * 0.76), minX, maxX),
     pHealth: PLAYER_MAX_HP,
-    bHealth: stats.hp,
-    bMaxHealth: stats.hp,
+    bHealth: maxHealth,
+    bMaxHealth: maxHealth,
     time: ROUND_TIME,
     playing: false,
     facing: 1,
@@ -177,8 +206,8 @@ export function resizeMatch(match, stageWidth) {
   match.bx = clamp(match.bx, minX, maxX);
 }
 
-export function startMatch(match, stageWidth, botType, progress) {
-  const next = createMatch(stageWidth, botType, progress);
+export function startMatch(match, stageWidth, botType, progress, mode = 'bot', map = 'city') {
+  const next = createMatch(stageWidth, botType, progress, mode, map);
   Object.assign(match, next, { playing: true });
   return match;
 }
@@ -208,19 +237,28 @@ export function finishMatch(match, won, progress) {
   if (!match.playing && match.result) return match.result;
   match.playing = false;
   const stats = BOT_STATS[match.botType];
-  const reward = won ? stats.reward : 0;
-  if (won && progress) {
+  const reward = won && match.mode !== '1v1' ? stats.reward : 0;
+  if (won && reward > 0 && progress) {
     progress.coins += reward;
   }
   match.result = { won, reward };
   return match.result;
 }
 
-export function triggerAttack(match, progress) {
+export function triggerAttack(match, progress, now = Date.now()) {
   if (!match.playing) return { attacked: false, hit: false };
-  const weapon = WEAPONS[match.equipped];
+  const weapon = WEAPONS[match.equipped] || WEAPONS.none;
+  if (now - match.lastAttack < weapon.cooldown) return { attacked: false, hit: false };
+  match.lastAttack = now;
+
   const anim =
-    match.equipped === 'sword' ? 'swordSlash' : match.equipped === 'axe' ? 'axeChop' : 'punch';
+    match.equipped === 'sword'
+      ? 'swordSlash'
+      : match.equipped === 'axe'
+        ? 'axeChop'
+        : match.equipped === 'spear'
+          ? 'spearThrust'
+          : 'punch';
   const fx = match.equipped === 'sword' ? '💨' : '💥';
 
   const dist = match.bx - match.px;
@@ -237,6 +275,24 @@ export function triggerAttack(match, progress) {
     }
   }
   return { attacked: true, hit, anim, fx, ended: match.result };
+}
+
+export function triggerThrow(match, progress, now = Date.now()) {
+  if (!match.playing || match.equipped !== 'spear') return { thrown: false, hit: false };
+  if (now - match.lastThrow < SPEAR_THROW_COOLDOWN) return { thrown: false, hit: false };
+  match.lastThrow = now;
+
+  const dist = match.bx - match.px;
+  let hit = false;
+  if (Math.abs(dist) <= SPEAR_THROW_RANGE) {
+    hit = true;
+    match.facing = dist === 0 ? match.facing : Math.sign(dist);
+    match.bHealth = Math.max(0, match.bHealth - SPEAR_THROW_DMG);
+    if (match.bHealth <= 0) {
+      finishMatch(match, true, progress);
+    }
+  }
+  return { thrown: true, hit, dmg: SPEAR_THROW_DMG, ended: match.result };
 }
 
 export function tickTimer(match, progress) {
@@ -279,19 +335,21 @@ export function stepMatch(match, progress, rng = Math.random) {
   let blocked = false;
   let message = '';
 
-  const dist = match.bx - match.px;
-  if (Math.abs(dist) > 75) {
-    match.bx = clamp(match.bx - Math.sign(dist) * stats.speed, minX, maxX);
-  } else if (rng() < 0.015) {
-    if (match.isBlocking && match.shieldOn) {
-      const raw = stats.dmg;
-      const taken = Math.ceil(raw / 4);
-      match.pHealth = Math.max(0, match.pHealth - taken);
-      blocked = true;
-      message = `🛡️ BLOCKED! ${raw} → ${taken} - Blocked 3/4!`;
-    } else {
-      match.pHealth = Math.max(0, match.pHealth - stats.dmg);
-      playerHit = true;
+  if (match.mode !== '1v1') {
+    const dist = match.bx - match.px;
+    if (Math.abs(dist) > 75) {
+      match.bx = clamp(match.bx - Math.sign(dist) * stats.speed, minX, maxX);
+    } else if (rng() < 0.015) {
+      if (match.isBlocking && match.shieldOn) {
+        const raw = stats.dmg;
+        const taken = Math.ceil(raw / 4);
+        match.pHealth = Math.max(0, match.pHealth - taken);
+        blocked = true;
+        message = `🛡️ BLOCKED! ${raw} → ${taken} - Blocked 3/4!`;
+      } else {
+        match.pHealth = Math.max(0, match.pHealth - stats.dmg);
+        playerHit = true;
+      }
     }
   }
 
